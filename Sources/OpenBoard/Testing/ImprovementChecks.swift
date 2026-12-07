@@ -226,6 +226,27 @@ enum ImprovementChecks {
                    "\(created(title).count) created, field open \(model.addingTaskInLaneID != nil)")
         }
 
+        // Another window or app taking over changes nothing: the field stays, the text is not saved.
+        await open()
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        await pause()
+        model.addingTaskInLaneID = lane.id
+        await pause()
+        (window.firstResponder as? NSTextView)?.insertText("QA away", replacementRange: NSRange(location: NSNotFound, length: 0))
+        await pause(300)
+        model.openHelp()
+        await pause(1200)
+        let stillOpen = model.addingTaskInLaneID == lane.id && created("QA away").isEmpty
+        let wasKey = NSApp.windows.contains { $0.isKeyWindow && $0 !== window }
+        NSApp.windows.first { $0.title == "Справка" }?.close()
+        window.makeKeyAndOrderFront(nil)
+        await pause()
+        report("QUICKADD", "another window", stillOpen && model.addingTaskInLaneID == lane.id && created("QA away").isEmpty,
+               "open \(model.addingTaskInLaneID == lane.id), \(created("QA away").count) created, other window was key \(wasKey)")
+        FileHandle.standardError.write(Data("QUICKADD another window: help took the keyboard \(wasKey)\n".utf8))
+        model.cancelNewTask()
+
         // Clicking away, with the field above and below the cards.
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
