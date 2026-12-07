@@ -87,6 +87,7 @@ private struct LaneColumn: View {
     @AppStorage(SettingKey.newTaskPosition) private var newTaskPosition: NewTaskPosition = .bottom
     @AppStorage(SettingKey.density) private var density: CardDensity = .comfortable
     @ViewState private var viewportHeight: CGFloat = 0
+    @ViewState private var reporter = UUID()
     @Namespace private var placeholderSpace
     @Environment(\.laneWidth) private var laneWidth
 
@@ -140,12 +141,9 @@ private struct LaneColumn: View {
                 .fill(.quaternary.opacity(dropSlot == nil ? 0.3 : 0.5))
         )
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Board.space)) } action: {
-            drag.geometry.lanes[lane.id] = $0
+            drag.geometry.report(lane: lane.id, frame: $0, by: reporter)
         }
-        .onDisappear {
-            drag.geometry.lanes[lane.id] = nil
-            drag.geometry.laneContents[lane.id] = nil
-        }
+        .onDisappear { drag.geometry.forget(lane: lane.id, by: reporter) }
     }
 
     /// Each item carries its own gap below it instead of using stack spacing, so a dragged card that

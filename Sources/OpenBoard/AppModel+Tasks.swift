@@ -103,6 +103,16 @@ extension AppModel {
         reloadTasks()
     }
 
+    /// A drop on All Tasks: `others` are the column's cards without the moved one.
+    func moveOnAllTasks(_ taskID: String, to status: TaskStatus, slot: Int, among others: [TaskItem]) {
+        guard let task = tasks.first(where: { $0.id == taskID }),
+              let place = AllTasks.landing(of: task, slot: slot, others: others, status: status,
+                                           lanes: lanes(forProject: task.projectId),
+                                           laneTasks: tasks.filter { $0.projectId == task.projectId })
+        else { return }
+        moveTask(taskID, to: place.lane, at: place.index)
+    }
+
     /// The store counts a lane's archived tasks too, which the board doesn't show.
     private func storePosition(of index: Int, in lane: Lane, moving taskID: String) -> UInt32 {
         func others(_ all: [TaskItem]) -> [TaskItem] {

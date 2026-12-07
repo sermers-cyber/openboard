@@ -10,6 +10,21 @@ final class BoardGeometry {
     var cards: [String: CGRect] = [:]
     var placeholders: [String: CGRect] = [:]
     var trash: CGRect?
+    /// Which column view last reported a lane. SwiftUI can build a second copy of a column and drop it
+    /// at once; a copy going away must not erase what the one on screen reported.
+    private var reporters: [String: UUID] = [:]
+
+    func report(lane id: String, frame: CGRect, by reporter: UUID) {
+        lanes[id] = frame
+        reporters[id] = reporter
+    }
+
+    func forget(lane id: String, by reporter: UUID) {
+        guard reporters[id] == reporter else { return }
+        lanes[id] = nil
+        laneContents[id] = nil
+        reporters[id] = nil
+    }
 }
 
 /// The lifted card under the mouse. Kept apart from the model so a mouse move redraws only this card.
@@ -117,7 +132,7 @@ final class BoardDrag {
     private func retarget(model: AppModel) {
         guard let dragging = model.dragging else { return }
         let overTrash = geometry.trash?.insetBy(dx: -Self.trashReach, dy: -Self.trashReach).contains(pointer.location) ?? false
-        let target = overTrash ? nil : target(at: pointer.location, dragging: dragging, model: model)
+        let target = overTrash ? nil : allowed(target(at: pointer.location, dragging: dragging, model: model), model: model)
         if target != dragging.target || overTrash != dragging.overTrash {
             withAnimation(Board.motion) {
                 model.dragging?.target = target
@@ -149,6 +164,17 @@ final class BoardDrag {
         return DropTarget(laneID: lane.id, slot: others.count)
     }
 
+    /// On All Tasks a card can only be put among its own project's cards.
+    private func allowed(_ target: DropTarget?, model: AppModel) -> DropTarget? {
+        guard let target, model.isAllTasks, let task = pointer.task,
+              let column = model.lanes.first(where: { $0.id == target.laneID })
+        else { return target }
+        let slots = AllTasks.slots(for: task, in: column.status,
+                                   others: otherCards(in: column, without: task.id, model: model),
+                                   projects: model.projects, lanes: model.lanes(forProject: task.projectId))
+        return slots.map { DropTarget(laneID: target.laneID, slot: target.slot.clamped(to: $0)) }
+    }
+
     private func estimatedSlotOrigin(of target: DropTarget, model: AppModel) -> CGPoint {
         guard let lane = model.lanes.first(where: { $0.id == target.laneID }),
               let content = geometry.laneContents[lane.id]
@@ -174,11 +200,18 @@ final class BoardDrag {
         let others = otherCards(in: lane, without: taskID, model: model)
         let all = model.tasks(in: lane).filter { $0.id != taskID }
         let index = slot < others.count ? all.firstIndex { $0.id == others[slot].id } ?? all.count : all.count
+        let isColumn = AllTasks.isColumn(lane)
+        // Let go where it was lifted from: it must not move to a neighbor's lane.
+        let stays = otherCards(in: lane, without: nil, model: model).firstIndex { $0.id == taskID } == slot
         model.settle(taskID)
         withAnimation(Board.motion) {
             model.dragging?.target = nil
             model.dragging?.isLanding = true
-            model.moveTask(taskID, to: lane, at: index)
+            if !isColumn {
+                model.moveTask(taskID, to: lane, at: index)
+            } else if !stays {
+                model.moveOnAllTasks(taskID, to: lane.status, slot: slot, among: others)
+            }
         }
     }
 

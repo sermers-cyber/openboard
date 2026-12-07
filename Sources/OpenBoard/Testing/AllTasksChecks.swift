@@ -9,6 +9,8 @@ enum AllTasksChecks {
         window.makeKeyAndOrderFront(nil)
         model.defaults.set(WorkLayout.kanban.rawValue, forKey: SettingKey.workLayout)
         await checkPage(model: model, window: window, output: output)
+        checkSlots()
+        await checkMoves(model: model, window: window, output: output)
     }
 
     private static func report(_ name: String, _ passed: Bool, _ seen: @autoclosure () -> String = "") {
@@ -125,6 +127,161 @@ enum AllTasksChecks {
             await pause(900)
             report("project dot returns", model.destination == .project(current), "\(String(describing: model.destination))")
         }
+    }
+
+    // MARK: - Where a card may go
+
+    private static func checkSlots() {
+        func project(_ id: String) -> Project {
+            Project(id: id, name: id, notes: "", archived: false, sortOrder: 0, createdAt: 0, key: id, icon: "",
+                    color: "", themeColors: [], themeMode: .auto, themeIntensity: 50, themeGrain: 0)
+        }
+        func lane(_ id: String, _ status: TaskStatus) -> Lane {
+            Lane(id: id, projectId: "b", name: id, status: status, sortOrder: 0)
+        }
+        func card(_ id: String, _ project: String, _ lane: String) -> TaskItem {
+            TaskItem(id: id, projectId: project, laneId: lane, number: 1, title: id, notes: "", status: .doing,
+                     priority: .noPriority, dueDate: nil, sortOrder: 0, createdAt: 0, completedAt: nil, labelIds: [],
+                     kind: .task, cycleId: nil, moduleId: nil, archivedAt: nil)
+        }
+        let projects = ["a", "b", "c"].map(project)
+        let lanes = [lane("todo", .todo), lane("progress", .doing), lane("review", .doing)]
+        let moved = card("m", "b", "todo")
+        let others = [card("a1", "a", "x"), card("b1", "b", "progress"), card("b2", "b", "review"), card("c1", "c", "y")]
+        let block = AllTasks.slots(for: moved, in: .doing, others: others, projects: projects, lanes: lanes)
+        report("slots: own block", block == 1...3, "\(String(describing: block))")
+        let alone = AllTasks.slots(for: moved, in: .doing, others: [others[0], others[3]], projects: projects, lanes: lanes)
+        report("slots: after earlier projects", alone == 1...1, "\(String(describing: alone))")
+        let none = AllTasks.slots(for: moved, in: .done, others: [], projects: projects, lanes: lanes)
+        report("slots: no lane of that status", none == nil, "\(String(describing: none))")
+
+        func landing(_ task: TaskItem, _ slot: Int, _ others: [TaskItem], _ laneTasks: [TaskItem]) -> String {
+            let at = AllTasks.landing(of: task, slot: slot, others: others, status: .doing, lanes: lanes, laneTasks: laneTasks)
+            return at.map { "\($0.lane.id) \($0.index)" } ?? "-"
+        }
+        let inBlock = [others[1], others[2]]
+        report("lands after the card above", landing(moved, 3, others, inBlock) == "review 1", landing(moved, 3, others, inBlock))
+        report("lands before the card below", landing(moved, 1, others, inBlock) == "progress 0", landing(moved, 1, others, inBlock))
+        let reviewing = card("m", "b", "review")
+        report("keeps its lane at a boundary", landing(reviewing, 2, others, inBlock + [reviewing]) == "review 0",
+               landing(reviewing, 2, others, inBlock + [reviewing]))
+        report("empty block takes the first lane", landing(moved, 1, [others[0], others[3]], []) == "progress 0",
+               landing(moved, 1, [others[0], others[3]], []))
+    }
+
+    // MARK: - Moving cards
+
+    /// Drags `task` to `point` of the board and, unless `hold`, lets go.
+    private static func drag(_ task: TaskItem, to point: CGPoint, model: AppModel, hold: Bool = false) async {
+        guard let frame = model.boardDrag.geometry.cards[task.id] else { return report("drag", false, "no card") }
+        let grab = CGPoint(x: frame.midX, y: frame.midY)
+        for step in 1...10 {
+            let t = CGFloat(step) / 10
+            model.boardDrag.update(task, location: CGPoint(x: grab.x + (point.x - grab.x) * t, y: grab.y + (point.y - grab.y) * t),
+                                   start: grab, model: model)
+            await pause(40)
+        }
+        await pause(300)
+        model.boardDrag.update(task, location: point, start: grab, model: model)
+        await pause(100)
+        guard !hold else { return }
+        model.boardDrag.end(task, model: model)
+        await pause(900)
+    }
+
+    private static func release(_ task: TaskItem, model: AppModel) async {
+        model.boardDrag.end(task, model: model)
+        await pause(900)
+    }
+
+    private static func stored(_ id: String, _ model: AppModel) -> TaskItem? {
+        model.projects.lazy.compactMap { (try? model.store.tasks(projectId: $0.id))?.first { $0.id == id } }.first
+    }
+
+    private static func laneOrder(_ lane: String, _ project: String, _ model: AppModel) -> [String] {
+        ((try? model.store.tasks(projectId: project)) ?? []).filter { $0.laneId == lane }.map(\.id)
+    }
+
+    private static func checkMoves(model: AppModel, window: NSWindow, output: URL) async {
+        // Coming back to the board: the columns must still know where they are, or nothing can be dropped.
+        for _ in 1...2 {
+            model.destination = .project(model.projects[0].id)
+            model.projectTab = .workItems
+            await pause(900)
+            await show(model)
+        }
+        let known = model.boardDrag.geometry.lanes.keys.sorted()
+        report("columns known after coming back", known == ["all.backlog", "all.doing", "all.done", "all.todo"], "\(known)")
+        await show(model)
+        let backlog = column(.backlog, model)
+        let progress = column(.doing, model)
+        let website = model.projects[0]
+        let cards = model.visibleTasks(in: backlog)
+        let own = cards.filter { $0.projectId == website.id }
+        guard own.count == 3, cards.count > 3, let last = model.boardDrag.geometry.cards[cards[cards.count - 1].id],
+              let lane = model.boardDrag.geometry.lanes[backlog.id]
+        else { return report("move setup", false, "\(own.count) of \(cards.count) in the backlog") }
+
+        // Over another project's cards the placeholder stays at the end of the card's own block.
+        await drag(own[0], to: CGPoint(x: lane.midX, y: last.maxY + 4), model: model, hold: true)
+        report("placeholder stays in its block", model.dragging?.target == DropTarget(laneID: backlog.id, slot: 2),
+               "\(String(describing: model.dragging?.target))")
+        await release(own[0], model: model)
+        report("reorders within the project",
+               laneOrder(own[0].laneId, website.id, model) == [own[1].id, own[2].id, own[0].id]
+                   && stored(own[0].id, model)?.projectId == website.id,
+               "\(laneOrder(own[0].laneId, website.id, model))")
+
+        let before = laneOrder(own[0].laneId, website.id, model)
+        let first = model.visibleTasks(in: backlog)[0]
+        if let frame = model.boardDrag.geometry.cards[first.id] {
+            await drag(first, to: CGPoint(x: frame.midX, y: frame.midY + 6), model: model)
+            report("dropped in place changes nothing", laneOrder(own[0].laneId, website.id, model) == before
+                   && stored(first.id, model)?.laneId == first.laneId)
+        }
+
+        if let target = model.boardDrag.geometry.lanes[progress.id] {
+            await SnapshotRunner.checkDrop("all across", from: column(.todo, model), at: 0, to: progress, slot: 1,
+                                           model: model, window: window, output: output)
+            let moved = model.visibleTasks(in: progress).prefix(2).last
+            let lanes = (try? model.store.lanes(projectId: website.id)) ?? []
+            report("another column moves it on the project board",
+                   moved.map { task in lanes.contains { $0.id == stored(task.id, model)?.laneId && $0.status == .doing } } ?? false,
+                   "\(String(describing: moved?.title)) \(target)")
+        }
+
+        // A project without an In Progress lane can't take a card there.
+        guard let bare = try? model.store.createProject(name: "Bare"),
+              let bareLanes = try? model.store.lanes(projectId: bare.id),
+              let doing = bareLanes.first(where: { $0.status == .doing }),
+              let todo = bareLanes.first(where: { $0.status == .todo }),
+              (try? model.store.deleteLane(id: doing.id, moveTasksTo: todo.id)) != nil,
+              let created = try? model.store.createTask(laneId: bareLanes[0].id, title: "Nowhere to go", atTop: true)
+        else { return report("bare project setup", false) }
+        model.reload()
+        await show(model)
+        let target = model.boardDrag.geometry.lanes[progress.id]
+        if let target, model.boardDrag.geometry.cards[created.id] != nil {
+            await drag(created, to: CGPoint(x: target.midX, y: target.minY + 120), model: model, hold: true)
+            report("no placeholder without such a lane", model.dragging?.target == nil, "\(String(describing: model.dragging?.target))")
+            await release(created, model: model)
+            report("the card goes back", stored(created.id, model)?.laneId == bareLanes[0].id && model.dragging == nil)
+        } else {
+            report("bare card on screen", false)
+        }
+
+        if model.boardDrag.geometry.cards[created.id] != nil {
+            await drag(created, to: CGPoint(x: lane.midX, y: lane.minY + 200), model: model, hold: true)
+            if let trash = model.boardDrag.geometry.trash {
+                model.boardDrag.update(created, location: CGPoint(x: trash.midX, y: trash.midY), start: .zero, model: model)
+                await pause(300)
+            }
+            await release(created, model: model)
+            report("trash on All Tasks", !model.tasks.contains { $0.id == created.id })
+            report("⌘Z brings it back", model.undoTrash() && model.tasks.contains { $0.id == created.id })
+        }
+        _ = try? model.store.setProjectArchived(id: bare.id, archived: true)
+        model.reload()
     }
 }
 #endif
