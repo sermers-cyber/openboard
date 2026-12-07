@@ -7,6 +7,7 @@ enum ImprovementChecks {
     static func run(model: AppModel, window: NSWindow, output: URL) async {
         await checkQuickAdd(model: model, window: window)
         await checkWidths(model: model, window: window, output: output)
+        await checkHelp(window: window, output: output)
     }
 
     // MARK: - Helpers
@@ -44,6 +45,47 @@ enum ImprovementChecks {
             await pause(60)
         }
         await pause(600)
+    }
+
+    // MARK: - Help
+
+    private static func checkHelp(window: NSWindow, output: URL) async {
+        let sections = HelpContent.sections
+        let ids = sections.map(\.id)
+        report("HELP", "sections",
+               ids == ["projects", "board", "tasks", "modules", "labels", "search", "shortcuts", "data"], "\(ids)")
+        let empty = sections.filter { $0.summary.isEmpty || $0.steps.isEmpty || $0.example.isEmpty }.map(\.id)
+        report("HELP", "complete", empty.isEmpty, "\(empty)")
+        func helpWindows() -> [NSWindow] { NSApp.windows.filter { $0.title == "Справка" && $0.isVisible } }
+
+        window.makeKeyAndOrderFront(nil)
+        SnapshotRunner.press("?", [.command])
+        await pause(1200)
+        report("HELP", "⌘? opens", helpWindows().count == 1, "\(helpWindows().count) windows")
+        window.makeKeyAndOrderFront(nil)
+        SnapshotRunner.press("?", [.command])
+        await pause(900)
+        report("HELP", "one window", helpWindows().count == 1, "\(helpWindows().count) windows")
+        if let help = helpWindows().first {
+            func splitViews(in view: NSView) -> [NSSplitView] {
+                ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap(splitViews(in:))
+            }
+            // Narrower than this, the longest section names are cut off.
+            // The list is the item narrower than the window; the text's item lies under all of it.
+            let list = help.contentView.flatMap { content in
+                splitViews(in: content).first?.subviews
+                    .filter { "\(type(of: $0))".contains("ItemViewWrapper") }.map(\.frame.width).min()
+            } ?? 0
+            report("HELP", "section names fit", list >= 200, "list is \(list) wide")
+            for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                NSApp.appearance = NSAppearance(named: appearance)
+                await pause()
+                SnapshotRunner.capture(help, to: output.appending(path: "help-\(mode).png"))
+            }
+            NSApp.appearance = NSAppearance(named: .aqua)
+            help.close()
+        }
+        await pause()
     }
 
     // MARK: - Column widths

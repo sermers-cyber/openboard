@@ -35,6 +35,7 @@ struct SidebarView: View {
             HStack(spacing: 6) {
                 Color.clear.frame(width: Sidebar.trafficLightsWidth - 24)
                 SidebarToggle(model: model)
+                HelpButton()
                 Spacer()
             }
             .frame(height: Sidebar.titleBarRowHeight)

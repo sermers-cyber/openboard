@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AppCommands: Commands {
     let model: AppModel?
+    @Environment(\.openWindow) private var openWindow
     // SwiftUI re-reads these when AppKit updates the menus, which it does before matching a key
     // press, so they are current whenever a shortcut fires.
 
@@ -122,6 +123,11 @@ struct AppCommands: Commands {
                 .keyboardShortcut("0", modifiers: [.command, .option])
                 .disabled(model?.hasCustomLaneWidths != true)
             Divider()
+        }
+
+        CommandGroup(replacing: .help) {
+            Button("OpenBoard Help") { openWindow(id: HelpView.windowID) }
+                .keyboardShortcut("?")
         }
 
         CommandMenu("Task") {

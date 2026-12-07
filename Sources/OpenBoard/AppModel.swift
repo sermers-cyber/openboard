@@ -141,6 +141,8 @@ final class AppModel {
         addingTaskInLaneID = nil
     }
     var dragging: DraggedTask?
+    /// Opens the help window; set by the main window, which has the action SwiftUI needs for it.
+    @ObservationIgnored var openHelp: () -> Void = {}
     /// Column widths dragged by hand, by lane id. A lane without one is sized automatically.
     private(set) var laneWidthOverrides: [String: Double] = [:] {
         didSet { defaults.set(laneWidthOverrides, forKey: SettingKey.laneWidths) }

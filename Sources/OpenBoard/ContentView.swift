@@ -14,6 +14,7 @@ struct ContentView: View {
     @AppStorage(SettingKey.sidebarAutoHides) private var autoHides = true
     @ViewState private var isFullScreen = false
     @ViewState private var isPeeking = false
+    @Environment(\.openWindow) private var openWindow
 
     private var inset: CGFloat {
         guard showsFrame, !(isFullScreen && inFullScreen == .hide) else { return 0 }
@@ -95,6 +96,7 @@ struct ContentView: View {
         .modifier(ProjectPrompts(model: model))
         .modifier(LanePrompts(model: model))
         .modifier(TaskAndErrorPrompts(model: model))
+        .onAppear { model.openHelp = { openWindow(id: HelpView.windowID) } }
     }
 }
 

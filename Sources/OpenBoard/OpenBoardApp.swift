@@ -32,6 +32,16 @@ struct OpenBoardApp: App {
             AppCommands(model: launch.model)
         }
 
+        Window("Справка", id: HelpView.windowID) {
+            HelpView()
+                .modifier(Themed())
+                .defaultAppStorage(Launch.defaults)
+        }
+        .defaultSize(width: 760, height: 560)
+        .restorationBehavior(.disabled)
+        // The Help menu has the command; no second entry under Window.
+        .commandsRemoved()
+
         Settings {
             SettingsView(model: launch.model)
                 .modifier(Themed())

@@ -38,6 +38,8 @@ struct PaletteCommand: Identifiable {
                 id: "frame", title: model.showsPageFrame ? "Hide Page Frame" : "Show Page Frame",
                 symbol: "rectangle.inset.filled", shortcut: "⌥⌘F", keywords: "toggle border window"
             ) { $0.showsPageFrame.toggle() },
+            PaletteCommand(id: "help", title: "OpenBoard Help", symbol: "info.circle", shortcut: "⌘?",
+                           keywords: "tutorial guide справка") { $0.openHelp() },
         ]
 
         if let project = model.spaceProject {
