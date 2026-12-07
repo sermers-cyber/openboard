@@ -76,11 +76,11 @@ extension AppModel {
     }
 
     @discardableResult
-    func addTask(titled title: String, in lane: Lane) -> Bool {
+    func addTask(titled title: String, in lane: Lane, module: String?) -> Bool {
         guard var task = attempt({ try store.createTask(laneId: lane.id, title: title, atTop: newTasksGoOnTop) })
         else { return false }
-        if moduleFilter != nil {
-            task.moduleId = moduleFilter
+        if let module {
+            task.moduleId = module
             attempt { try store.updateTask(task: task) }
         }
         reloadTasks()

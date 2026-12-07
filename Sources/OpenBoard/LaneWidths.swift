@@ -5,21 +5,16 @@ import SwiftUI
 enum LaneWidths {
     static let adjustable = Board.minLaneWidth...Board.maxLaneWidth
 
-    /// `room` is the width the columns share. Columns without a dragged width split what is left of it,
-    /// shrinking to `Board.minLaneWidth` before the board scrolls sideways.
+    /// `room` is the width the columns share. A column without a dragged width gets an even share of it,
+    /// whatever the others were dragged to, so resizing one changes only that one.
     static func layout(
         laneIDs: [String], overrides: [String: Double], room: CGFloat
     ) -> (byLane: [String: CGFloat], automatic: CGFloat) {
+        let automatic = (room / CGFloat(max(1, laneIDs.count))).clamped(to: Board.minLaneWidth...Board.laneWidth)
         var byLane: [String: CGFloat] = [:]
         for id in laneIDs {
-            if let width = overrides[id] { byLane[id] = CGFloat(width).clamped(to: adjustable) }
+            byLane[id] = overrides[id].map { CGFloat($0).clamped(to: adjustable) } ?? automatic
         }
-        let others = laneIDs.filter { byLane[$0] == nil }
-        let left = room - byLane.values.reduce(0, +)
-        let automatic = others.isEmpty
-            ? Board.laneWidth
-            : (left / CGFloat(others.count)).clamped(to: Board.minLaneWidth...Board.laneWidth)
-        for id in others { byLane[id] = automatic }
         return (byLane, automatic)
     }
 }

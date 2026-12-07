@@ -94,7 +94,7 @@ enum ImprovementChecks {
         let two = LaneWidths.layout(laneIDs: ["a", "b"], overrides: [:], room: 1000)
         report("WIDTHS", "automatic", two.byLane == ["a": 300, "b": 300] && two.automatic == 300, "\(two)")
         let four = LaneWidths.layout(laneIDs: ["a", "b", "c", "d"], overrides: ["a": 500], room: 1220)
-        report("WIDTHS", "one wide", four.byLane == ["a": 500, "b": 240, "c": 240, "d": 240], "\(four)")
+        report("WIDTHS", "only that one changes", four.byLane == ["a": 500, "b": 300, "c": 300, "d": 300], "\(four)")
         let large = LaneWidths.layout(laneIDs: ["a"], overrides: ["a": 9000], room: 1000)
         let small = LaneWidths.layout(laneIDs: ["a"], overrides: ["a": 10], room: 1000)
         report("WIDTHS", "limits", large.byLane["a"] == 600 && small.byLane["a"] == 240, "\(large) \(small)")
@@ -197,6 +197,17 @@ enum ImprovementChecks {
             report("QUICKADD", "switch project", false, "no module in the seed")
         }
         await open()
+
+        // The filter can change under an open field (a sidebar click does): the task keeps the module it was started in.
+        if let module = model.modules.first {
+            model.moduleFilter = module.id
+            await start("QA filter")
+            model.moduleFilter = nil
+            model.addingTaskInLaneID = nil
+            await pause()
+            report("QUICKADD", "filter changed", created("QA filter").map(\.moduleId) == [module.id],
+                   "\(created("QA filter").map(\.moduleId))")
+        }
 
         await start("QA quit")
         NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: NSApp)

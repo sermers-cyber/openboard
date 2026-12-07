@@ -108,16 +108,21 @@ final class AppModel {
     /// The lane with the inline new-task field open. Closing the field, by any route, saves what was typed.
     var addingTaskInLaneID: String? {
         didSet {
-            guard addingTaskInLaneID != oldValue, let oldValue else { return }
+            guard addingTaskInLaneID != oldValue else { return }
+            // The module is the one filtered when the field opened: a click can change the filter under it.
+            let module = newTaskModuleID
+            newTaskModuleID = addingTaskInLaneID == nil ? nil : moduleFilter
+            guard let oldValue else { return }
             let title = newTaskTitle
             newTaskTitle = ""
-            // On a project switch `lanes` and the module filter are still the old project's here.
+            // On a project switch `lanes` are still the old project's here.
             guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let lane = lanes.first(where: { $0.id == oldValue })
             else { return }
-            addTask(titled: title, in: lane)
+            addTask(titled: title, in: lane, module: module)
         }
     }
+    @ObservationIgnored private var newTaskModuleID: String?
     /// What is typed into that field.
     var newTaskTitle = ""
 
