@@ -10,6 +10,7 @@ enum ImprovementChecks {
         await checkTrashUndo(model: model, window: window)
         await checkTrashDrop(model: model, window: window, output: output)
         await checkHelp(window: window, output: output)
+        await checkSettingsButton(model: model, window: window, output: output)
     }
 
     // MARK: - Helpers
@@ -288,6 +289,26 @@ enum ImprovementChecks {
             NSApp.appearance = NSAppearance(named: .aqua)
             help.close()
         }
+        await pause()
+    }
+
+    // MARK: - Settings button
+
+    private static func checkSettingsButton(model: AppModel, window: NSWindow, output: URL) async {
+        func settingsWindows() -> [NSWindow] {
+            NSApp.windows.filter { $0.isVisible && ($0.identifier?.rawValue.contains("Settings") ?? false) }
+        }
+        settingsWindows().forEach { $0.close() }
+        model.destination = .project(model.projects[0].id)
+        model.isSidebarVisible = true
+        window.makeKeyAndOrderFront(nil)
+        await pause(900)
+        SnapshotRunner.capture(window, to: output.appending(path: "sidebar-header.png"))
+        // The third round button of the sidebar's top row, after the sidebar button and the (i).
+        await click(NSPoint(x: 155, y: window.frame.height - TrafficLights.center.y), in: window)
+        await pause(1200)
+        report("SETTINGS", "button opens", settingsWindows().count == 1, "\(settingsWindows().count) windows")
+        settingsWindows().forEach { $0.close() }
         await pause()
     }
 

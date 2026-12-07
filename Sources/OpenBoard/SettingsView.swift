@@ -350,3 +350,18 @@ private struct DataSettings: View {
         return Date(timeIntervalSince1970: lastBackupAt).formatted(date: .abbreviated, time: .shortened)
     }
 }
+
+/// The gear beside the (i); opens the Settings window, as ⌘, does.
+struct SettingsButton: View {
+    var body: some View {
+        SettingsLink {
+            Image(systemName: "gearshape")
+        }
+        .glassButton(circle: true)
+        .controlSize(.small)
+        .focusEffectDisabled()
+        .focusable(false)
+        .help("Settings (⌘,)")
+        .accessibilityLabel("Settings")
+    }
+}
