@@ -4,6 +4,8 @@ import SwiftUI
 enum Board {
     static let laneWidth: CGFloat = 300
     static let minLaneWidth: CGFloat = 240
+    /// The widest a column can be dragged.
+    static let maxLaneWidth: CGFloat = 600
     static let laneSpacing: CGFloat = 12
     static let cardCorner: CGFloat = 8
     static let laneCorner: CGFloat = 12

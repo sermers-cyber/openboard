@@ -118,6 +118,9 @@ struct AppCommands: Commands {
             Button(model?.isSidebarVisible == false ? "Show Sidebar" : "Hide Sidebar") { model?.toggleSidebar() }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(model == nil)
+            Button("Reset Column Widths") { model?.resetLaneWidths() }
+                .keyboardShortcut("0", modifiers: [.command, .option])
+                .disabled(model?.hasCustomLaneWidths != true)
             Divider()
         }
 

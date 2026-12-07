@@ -16,22 +16,29 @@ struct BoardView: View {
         showsBacklog ? model.lanes : model.boardLanes
     }
 
-    /// Lanes shrink a little (to `Board.minLaneWidth`) before the board scrolls sideways.
-    private var laneWidth: CGFloat {
+    /// Untouched lanes shrink a little (to `Board.minLaneWidth`) before the board scrolls sideways.
+    private var widths: (byLane: [String: CGFloat], automatic: CGFloat) {
         let count = CGFloat(max(1, columns.count))
         let room = viewportWidth - 32 - Board.laneSpacing * count - AddLaneColumn.collapsedWidth
-        return (room / count).clamped(to: Board.minLaneWidth...Board.laneWidth)
+        return LaneWidths.layout(laneIDs: columns.map(\.id), overrides: model.laneWidthOverrides, room: room)
     }
 
     var body: some View {
-        ScrollView(.horizontal) {
+        let widths = widths
+        return ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: Board.laneSpacing) {
                 ForEach(columns, id: \.id) { lane in
+                    let width = widths.byLane[lane.id] ?? widths.automatic
                     LaneColumn(model: model, lane: lane, drag: drag)
+                        .environment(\.laneWidth, width)
+                        .overlay(alignment: .trailing) {
+                            LaneResizeHandle(model: model, lane: lane, width: width)
+                                .offset(x: (Board.laneSpacing + LaneResizeHandle.hitWidth) / 2)
+                        }
                 }
                 AddLaneColumn(model: model)
+                    .environment(\.laneWidth, widths.automatic)
             }
-            .environment(\.laneWidth, laneWidth)
             .padding(16)
             .frame(maxHeight: .infinity, alignment: .top)
         }
@@ -418,7 +425,7 @@ private struct LaneWidthKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The width every lane uses right now, so the board fits the window when it can.
+    /// This column's width right now.
     var laneWidth: CGFloat {
         get { self[LaneWidthKey.self] }
         set { self[LaneWidthKey.self] = newValue }

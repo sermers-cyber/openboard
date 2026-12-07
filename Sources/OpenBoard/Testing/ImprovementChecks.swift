@@ -6,6 +6,7 @@ import OpenBoardCore
 enum ImprovementChecks {
     static func run(model: AppModel, window: NSWindow, output: URL) async {
         await checkQuickAdd(model: model, window: window)
+        await checkWidths(model: model, window: window, output: output)
     }
 
     // MARK: - Helpers
@@ -43,6 +44,53 @@ enum ImprovementChecks {
             await pause(60)
         }
         await pause(600)
+    }
+
+    // MARK: - Column widths
+
+    private static func checkWidths(model: AppModel, window: NSWindow, output: URL) async {
+        let two = LaneWidths.layout(laneIDs: ["a", "b"], overrides: [:], room: 1000)
+        report("WIDTHS", "automatic", two.byLane == ["a": 300, "b": 300] && two.automatic == 300, "\(two)")
+        let four = LaneWidths.layout(laneIDs: ["a", "b", "c", "d"], overrides: ["a": 500], room: 1220)
+        report("WIDTHS", "one wide", four.byLane == ["a": 500, "b": 240, "c": 240, "d": 240], "\(four)")
+        let large = LaneWidths.layout(laneIDs: ["a"], overrides: ["a": 9000], room: 1000)
+        let small = LaneWidths.layout(laneIDs: ["a"], overrides: ["a": 10], room: 1000)
+        report("WIDTHS", "limits", large.byLane["a"] == 600 && small.byLane["a"] == 240, "\(large) \(small)")
+
+        model.destination = .project(model.projects[0].id)
+        model.projectTab = .workItems
+        await pause()
+        guard let todo = model.lanes.first(where: { $0.status == .todo }),
+              let doing = model.lanes.first(where: { $0.status == .doing }),
+              let foreign = model.lanes(forProject: model.projects[1].id).first
+        else { return report("WIDTHS", "setup", false, "no lanes") }
+        func stored() -> [String: Double] {
+            model.defaults.dictionary(forKey: SettingKey.laneWidths) as? [String: Double] ?? [:]
+        }
+        model.setLaneWidth(520, laneID: todo.id)
+        model.setLaneWidth(400, laneID: foreign.id)
+        await pause()
+        report("WIDTHS", "stored", stored() == [todo.id: 520, foreign.id: 400] && model.hasCustomLaneWidths, "\(stored())")
+        let shown = model.boardDrag.geometry.lanes[todo.id]?.width ?? 0
+        report("WIDTHS", "on the board", abs(shown - 520) < 1, "\(shown)")
+        for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            NSApp.appearance = NSAppearance(named: appearance)
+            await pause()
+            SnapshotRunner.capture(window, to: output.appending(path: "widths-\(mode).png"))
+        }
+        NSApp.appearance = NSAppearance(named: .aqua)
+
+        for (name, source, target) in [("into the wide lane", doing, todo), ("past the wide lane", todo, doing)] {
+            guard let task = model.visibleTasks(in: source).first else { continue }
+            await SnapshotRunner.checkDrop(name, from: source, at: 0, to: target, slot: 1, model: model, window: window, output: output)
+            let landed = model.tasks.first { $0.id == task.id }?.laneId
+            report("WIDTHS", "drop \(name)", landed == target.id, "wrong lane")
+        }
+
+        model.resetLaneWidths()
+        await pause()
+        report("WIDTHS", "reset", stored() == [foreign.id: 400] && !model.hasCustomLaneWidths, "\(stored())")
+        model.setLaneWidth(nil, laneID: foreign.id)
     }
 
     // MARK: - Saving a new task

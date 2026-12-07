@@ -76,6 +76,11 @@ struct PaletteCommand: Identifiable {
             }
         }
 
+        if model.hasCustomLaneWidths {
+            commands.append(PaletteCommand(id: "reset-widths", title: "Reset Column Widths", symbol: "arrow.left.and.right",
+                                           shortcut: "⌥⌘0", keywords: "lane board size") { $0.resetLaneWidths() })
+        }
+
         for project in model.projects {
             commands.append(PaletteCommand(id: "switch-\(project.id)", title: "Switch to \(project.name)",
                                            symbol: "arrow.left.arrow.right", keywords: project.key + " project space") {

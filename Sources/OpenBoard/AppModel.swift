@@ -121,12 +121,30 @@ final class AppModel {
     /// What is typed into that field.
     var newTaskTitle = ""
 
+    /// `nil` returns the column to its automatic width.
+    func setLaneWidth(_ width: Double?, laneID: String) {
+        laneWidthOverrides[laneID] = width
+    }
+
+    /// Every column of the current project back to automatic.
+    func resetLaneWidths() {
+        for lane in lanes { laneWidthOverrides[lane.id] = nil }
+    }
+
+    var hasCustomLaneWidths: Bool {
+        lanes.contains { laneWidthOverrides[$0.id] != nil }
+    }
+
     /// Closes the field and throws away what was typed.
     func cancelNewTask() {
         newTaskTitle = ""
         addingTaskInLaneID = nil
     }
     var dragging: DraggedTask?
+    /// Column widths dragged by hand, by lane id. A lane without one is sized automatically.
+    private(set) var laneWidthOverrides: [String: Double] = [:] {
+        didSet { defaults.set(laneWidthOverrides, forKey: SettingKey.laneWidths) }
+    }
     /// The task that was just dropped; its card skips the move animation for a moment.
     var settlingTaskID: String?
     @ObservationIgnored let boardDrag = BoardDrag()
@@ -206,6 +224,7 @@ final class AppModel {
         self.store = store
         self.storePath = storePath
         self.defaults = defaults
+        laneWidthOverrides = defaults.dictionary(forKey: SettingKey.laneWidths) as? [String: Double] ?? [:]
         projects = attempt { try store.projects(includeArchived: false) } ?? []
         lastSpaceID = defaults.string(forKey: SettingKey.lastProjectID)
         if defaults.choice(SettingKey.launchPage, default: LaunchPage.lastProject) == .lastProject,

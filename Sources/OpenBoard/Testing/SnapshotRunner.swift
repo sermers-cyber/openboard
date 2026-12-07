@@ -661,7 +661,7 @@ enum SnapshotRunner {
         await checkDrop("cancel", from: todo, at: 1, to: nil, slot: 0, model: model, window: window, output: output)
     }
 
-    private static func checkDrop(
+    static func checkDrop(
         _ name: String, from source: Lane, at index: Int, to lane: Lane?, slot: Int,
         model: AppModel, window: NSWindow, output: URL
     ) async {
@@ -751,7 +751,7 @@ enum SnapshotRunner {
         model.tasks.first { $0.status == .doing } ?? model.tasks.first
     }
 
-    private static func capture(_ window: NSWindow, to url: URL) {
+    static func capture(_ window: NSWindow, to url: URL) {
         guard let view = window.contentView?.superview ?? window.contentView,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
         else { return }

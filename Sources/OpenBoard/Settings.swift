@@ -33,6 +33,7 @@ enum SettingKey {
     static let pageFrameWidth = "pageFrameWidth"
     static let pageCornerRadius = "pageCornerRadius"
     static let pageFrameInFullScreen = "pageFrameInFullScreen"
+    static let laneWidths = "laneWidths"
 
     static func registerDefaults(in defaults: UserDefaults) {
         defaults.register(defaults: [
