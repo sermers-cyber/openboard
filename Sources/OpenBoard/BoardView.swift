@@ -44,6 +44,8 @@ struct BoardView: View {
         .coordinateSpace(.named(Board.space))
         .overlay(alignment: .topLeading) { LiftedCard(model: model, pointer: drag.pointer) }
         .onAppear { drag.scrollBy = scrollHorizontally(by:) }
+        // Switching to the list takes the field away without a click inside it; this saves what was typed.
+        .onDisappear { model.addingTaskInLaneID = nil }
         .contentShape(Rectangle())
         .onTapGesture { model.selectedTaskID = nil }
         .focusable()

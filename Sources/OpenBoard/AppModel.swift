@@ -105,7 +105,27 @@ final class AppModel {
     }
     /// The task whose title is being edited in place on its card or row.
     var renamingTaskID: String?
-    var addingTaskInLaneID: String?
+    /// The lane with the inline new-task field open. Closing the field, by any route, saves what was typed.
+    var addingTaskInLaneID: String? {
+        didSet {
+            guard addingTaskInLaneID != oldValue, let oldValue else { return }
+            let title = newTaskTitle
+            newTaskTitle = ""
+            // On a project switch `lanes` and the module filter are still the old project's here.
+            guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let lane = lanes.first(where: { $0.id == oldValue })
+            else { return }
+            addTask(titled: title, in: lane)
+        }
+    }
+    /// What is typed into that field.
+    var newTaskTitle = ""
+
+    /// Closes the field and throws away what was typed.
+    func cancelNewTask() {
+        newTaskTitle = ""
+        addingTaskInLaneID = nil
+    }
     var dragging: DraggedTask?
     /// The task that was just dropped; its card skips the move animation for a moment.
     var settlingTaskID: String?
@@ -195,6 +215,10 @@ final class AppModel {
         }
         reload()
         watchOutsideChanges()
+        // Here rather than on the field: scrolled far away, the field isn't there to hear it.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.addingTaskInLaneID = nil }
+        }
     }
 
     @ObservationIgnored private var seenDataVersion: Int64 = 0

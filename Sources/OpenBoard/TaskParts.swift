@@ -190,25 +190,22 @@ struct TaskMenu: View {
     }
 }
 
-/// A one-line field that adds tasks to `lane` on Return and closes on Escape or when emptied and left.
+/// A one-line field that adds a task to `lane`. Return, a click elsewhere, or leaving the field saves and
+/// closes it; Escape closes it without saving. The text lives in the model, so any way of closing saves.
 struct NewTaskField: View {
     let model: AppModel
     let lane: Lane
     var cardStyle = true
-    @ViewState private var title = ""
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField("Task title", text: $title)
+        TextField("Task title", text: title)
             .textFieldStyle(.plain)
             .font(.system(size: 13, weight: .medium))
             .focused($isFocused)
-            .onSubmit {
-                if model.addTask(titled: title, in: lane) { title = "" }
-                isFocused = true
-            }
-            .onExitCommand { close() }
-            .onChange(of: isFocused) { if !isFocused && title.isEmpty { close() } }
+            .onSubmit { close() }
+            .onExitCommand { if isOpen { model.cancelNewTask() } }
+            .onChange(of: isFocused) { if !isFocused { close() } }
             .onAppear { isFocused = true }
             .padding(cardStyle ? 12 : 0)
             .background {
@@ -223,11 +220,20 @@ struct NewTaskField: View {
                         .strokeBorder(.tint, lineWidth: 1.5)
                 }
             }
+            .onClickAway { close() }
+    }
+
+    private var isOpen: Bool {
+        model.addingTaskInLaneID == lane.id
+    }
+
+    /// A field on its way out must not write into the next one.
+    private var title: Binding<String> {
+        Binding(get: { isOpen ? model.newTaskTitle : "" }, set: { if isOpen { model.newTaskTitle = $0 } })
     }
 
     private func close() {
-        title = ""
-        if model.addingTaskInLaneID == lane.id { model.addingTaskInLaneID = nil }
+        if isOpen { model.addingTaskInLaneID = nil }
     }
 }
 

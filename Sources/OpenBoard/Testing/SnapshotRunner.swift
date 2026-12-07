@@ -107,6 +107,7 @@ enum SnapshotRunner {
         } else {
             log("SNAPSHOT no settings window")
         }
+        await ImprovementChecks.run(model: model, window: window, output: output)
         log("SNAPSHOT done \(output.path)")
         exit(0)
     }
