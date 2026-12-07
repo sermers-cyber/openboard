@@ -7,6 +7,7 @@ enum ImprovementChecks {
     static func run(model: AppModel, window: NSWindow, output: URL) async {
         await checkQuickAdd(model: model, window: window)
         await checkWidths(model: model, window: window, output: output)
+        await checkTrashUndo(model: model, window: window)
         await checkHelp(window: window, output: output)
     }
 
@@ -45,6 +46,126 @@ enum ImprovementChecks {
             await pause(60)
         }
         await pause(600)
+    }
+
+    // MARK: - Trash and undo
+
+    private static func checkTrashUndo(model: AppModel, window: NSWindow) async {
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        model.defaults.set(WorkLayout.kanban.rawValue, forKey: SettingKey.workLayout)
+        let project = model.projects[0]
+        func open() async {
+            model.destination = .project(project.id)
+            model.projectTab = .workItems
+            model.selectedTaskID = nil
+            window.makeFirstResponder(nil)
+            await pause()
+        }
+        await open()
+        guard let todo = model.lanes.first(where: { $0.status == .todo }),
+              let doing = model.lanes.first(where: { $0.status == .doing })
+        else { return report("TRASH", "setup", false, "no lanes") }
+        for title in ["TR a", "TR b", "TR c"] { model.addTask(titled: title, in: todo, module: nil) }
+        func ids(_ lane: Lane) -> [String] {
+            model.tasks(forProject: project.id).filter { $0.laneId == lane.id }.map(\.id)
+        }
+        func named(_ title: String) -> TaskItem? { model.tasks(forProject: project.id).first { $0.title == title } }
+        func archived(_ id: String) -> Bool { model.archivedTasks(forProject: project.id).contains { $0.id == id } }
+        func undoKey() async {
+            SnapshotRunner.press("z", [.command])
+            await pause(400)
+        }
+        guard let a = named("TR a"), let b = named("TR b"), let c = named("TR c") else {
+            return report("TRASH", "setup", false, "tasks not created")
+        }
+        let before = ids(todo)
+
+        model.pin(.task, b.id)
+        model.trash(b)
+        await pause()
+        let gone = archived(b.id) && !ids(todo).contains(b.id)
+        await undoKey()
+        report("TRASH", "restores the same place", gone && ids(todo) == before, "gone \(gone), same order \(ids(todo) == before)")
+        report("TRASH", "pinned again", model.pins(forProject: project.id).contains { $0.itemId == b.id }, "no pin")
+        model.unpin(.task, b.id)
+
+        model.trash(a)
+        model.trash(c)
+        await undoKey()
+        let first = !archived(c.id) && archived(a.id)
+        await undoKey()
+        report("TRASH", "two in order", first && !archived(a.id) && ids(todo) == before, "first step \(first)")
+
+        model.trash(a)
+        model.destination = .project(model.projects[1].id)
+        await pause()
+        await undoKey()
+        report("TRASH", "after switching project", !archived(a.id), "still archived")
+        await open()
+
+        model.trash(a)
+        model.trash(b)
+        model.restoreTask(b)
+        await undoKey()
+        report("TRASH", "skips what is back already", !archived(a.id) && model.trashUndo.isEmpty, "\(model.trashUndo.count) left")
+
+        // Text first: with a field open, ⌘Z must not touch cards.
+        model.trash(a)
+        // In Progress is short, so its field is on screen (lanes build lazily).
+        model.addingTaskInLaneID = doing.id
+        await pause()
+        (window.firstResponder as? NSTextView)?.insertText("abc", replacementRange: NSRange(location: NSNotFound, length: 0))
+        await pause(300)
+        // Passed the responder, so this holds even when the test app is not in front.
+        let editing = window.firstResponder is NSTextView
+        model.undo(from: window.firstResponder)
+        await pause(400)
+        report("TRASH", "⌘Z in a text field", editing && archived(a.id) && model.trashUndo.count == 1,
+               "editing \(editing), archived \(archived(a.id))")
+        model.cancelNewTask()
+        await open()
+        await undoKey()
+
+        // A card sent to the trash, then its lane deleted: it follows the lane's other tasks.
+        model.createLane(named: "TR lane")
+        await pause()
+        if let temporary = model.lanes.first(where: { $0.name == "TR lane" }) {
+            model.addTask(titled: "TR orphan", in: temporary, module: nil)
+            if let orphan = named("TR orphan") {
+                model.trash(orphan)
+                let receiving = model.laneReceivingTasks(from: temporary)?.id
+                model.deleteLane(temporary)
+                await pause()
+                await undoKey()
+                report("TRASH", "lane deleted", receiving != nil && named("TR orphan")?.laneId == receiving, "lane \(named("TR orphan")?.laneId ?? "none")")
+            }
+        } else {
+            report("TRASH", "lane deleted", false, "no lane created")
+        }
+
+        // The core counts archived tasks when it places one; the board does not see them.
+        await open()
+        let order = ids(todo)
+        if order.count >= 4, let head = model.tasks.first(where: { $0.id == order[0] }),
+           let moved = model.tasks.first(where: { $0.title == "TR c" }) {
+            model.archiveTask(head)
+            let others = ids(todo).filter { $0 != moved.id }
+            model.moveTask(moved.id, to: todo, at: 2)
+            var expected = others
+            expected.insert(moved.id, at: 2)
+            report("TRASH", "beside an archived card", ids(todo) == expected,
+                   "landed at \(ids(todo).firstIndex(of: moved.id) ?? -1), asked 2")
+            if let other = model.tasks(in: doing).first {
+                model.moveTask(other.id, to: todo, at: 1)
+                report("TRASH", "from another lane", ids(todo).firstIndex(of: other.id) == 1,
+                       "landed at \(ids(todo).firstIndex(of: other.id) ?? -1), asked 1")
+            }
+            model.restoreTask(head)
+        } else {
+            report("TRASH", "beside an archived card", false, "too few cards")
+        }
+        await pause()
     }
 
     // MARK: - Help

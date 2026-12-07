@@ -89,8 +89,21 @@ extension AppModel {
 
     /// `index` counts the lane's tasks without the moved one.
     func moveTask(_ taskID: String, to lane: Lane, at index: Int) {
-        attempt { try store.moveTask(id: taskID, laneId: lane.id, index: UInt32(max(index, 0))) }
+        let position = storePosition(of: index, in: lane, moving: taskID)
+        attempt { try store.moveTask(id: taskID, laneId: lane.id, index: position) }
         reloadTasks()
+    }
+
+    /// The store counts a lane's archived tasks too, which the board doesn't show.
+    private func storePosition(of index: Int, in lane: Lane, moving taskID: String) -> UInt32 {
+        func others(_ all: [TaskItem]) -> [TaskItem] {
+            all.filter { $0.laneId == lane.id && $0.id != taskID }
+        }
+        let shown = others(tasks(forProject: lane.projectId))
+        let hidden = others(archivedTasks(forProject: lane.projectId))
+        let index = max(index, 0)
+        guard index < shown.count else { return UInt32(shown.count + hidden.count) }
+        return UInt32(index + hidden.filter { $0.sortOrder < shown[index].sortOrder }.count)
     }
 
     func canMove(_ task: TaskItem, byLanes offset: Int) -> Bool {
@@ -175,6 +188,37 @@ extension AppModel {
         attempt { try store.archiveTask(id: task.id) }
         reloadTasks()
         reloadPins()
+    }
+
+    /// Archives a card dropped on the board's trash, remembering it for ⌘Z.
+    func trash(_ task: TaskItem) {
+        let wasPinned = pins(forProject: task.projectId).contains { $0.kind == .task && $0.itemId == task.id }
+        archiveTask(task)
+        trashUndo.append(TrashedTask(id: task.id, projectID: task.projectId, wasPinned: wasPinned))
+    }
+
+    /// Brings back the last trashed card that is still in the archive. `false` when there is none.
+    @discardableResult
+    func undoTrash() -> Bool {
+        while let step = trashUndo.popLast() {
+            guard projects.contains(where: { $0.id == step.projectID }),
+                  let task = archivedTasks(forProject: step.projectID).first(where: { $0.id == step.id })
+            else { continue }
+            restoreTask(task)
+            if step.wasPinned { pin(.task, step.id) }
+            return true
+        }
+        return false
+    }
+
+    /// Edit › Undo: the text being edited first, otherwise the last card sent to the trash.
+    func undo() {
+        undo(from: (NSApp.keyWindow ?? NSApp.mainWindow)?.firstResponder)
+    }
+
+    func undo(from responder: NSResponder?) {
+        if !(responder is NSText), undoTrash() { return }
+        NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
     }
 
     func restoreTask(_ task: TaskItem) {

@@ -22,6 +22,13 @@ enum ProjectTab: String, CaseIterable, Identifiable {
     }
 }
 
+/// A card sent to the trash, kept so that ⌘Z can bring it back.
+struct TrashedTask {
+    let id: String
+    let projectID: String
+    let wasPinned: Bool
+}
+
 struct DraggedTask: Equatable {
     let taskID: String
     let height: CGFloat
@@ -146,6 +153,8 @@ final class AppModel {
         addingTaskInLaneID = nil
     }
     var dragging: DraggedTask?
+    /// Cards sent to the trash since launch, last one last.
+    @ObservationIgnored var trashUndo: [TrashedTask] = []
     /// Opens the help window; set by the main window, which has the action SwiftUI needs for it.
     @ObservationIgnored var openHelp: () -> Void = {}
     /// Column widths dragged by hand, by lane id. A lane without one is sized automatically.

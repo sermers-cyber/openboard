@@ -63,6 +63,14 @@ struct AppCommands: Commands {
                 .disabled(!hasSpace)
         }
 
+        // Replaced so that ⌘Z can also bring back a card from the trash.
+        CommandGroup(replacing: .undoRedo) {
+            Button("Undo") { model?.undo() }
+                .keyboardShortcut("z")
+            Button("Redo") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+
         CommandGroup(replacing: .importExport) {
             Button("Import…") {
                 if let model { DataTransfer.importFile(into: model) }
