@@ -209,18 +209,21 @@ enum ImprovementChecks {
             await pause()
             model.newTaskTitle = title
             await pause(200)
+            var wasFront = false
             if let card, let frame = model.boardDrag.geometry.cards[card.id],
                let point = windowPoint(CGPoint(x: frame.maxX - 14, y: frame.maxY - 8), model: model, window: window) {
+                // Read before the click: the window can come to the front while the click is on its way.
+                wasFront = NSApp.isActive && window.isKeyWindow
                 await click(point, in: window)
             }
             report("QUICKADD", "click card \(position.rawValue)",
                    created(title).map(\.laneId) == [other.id] && model.addingTaskInLaneID == nil,
                    "\(created(title).count) created, field open \(model.addingTaskInLaneID != nil)")
             // Selecting by a posted click works only while the app is frontmost.
-            if window.isKeyWindow {
+            if wasFront {
                 report("QUICKADD", "click card selects \(position.rawValue)", model.selectedTaskID == card?.id, "other selection")
             } else {
-                FileHandle.standardError.write(Data("QUICKADD click card selects \(position.rawValue): SKIPPED window not key\n".utf8))
+                FileHandle.standardError.write(Data("QUICKADD click card selects \(position.rawValue): SKIPPED app not frontmost\n".utf8))
             }
         }
         model.defaults.set(NewTaskPosition.bottom.rawValue, forKey: SettingKey.newTaskPosition)
