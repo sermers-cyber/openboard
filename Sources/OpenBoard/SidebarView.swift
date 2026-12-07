@@ -45,10 +45,16 @@ struct SidebarView: View {
             .allowsWindowActivationEvents(true)
             .padding(.top, -4)
             .padding(.bottom, 2)
-            SearchButton { model.isSearching = true }
-                .focusEffectDisabled()
-                // The header is inset 16 points, the rows 10: reach out to the rows' edges.
-                .padding(.horizontal, -6)
+            // The header is inset 16 points, the rows 10: reach out to the rows' edges.
+            VStack(spacing: 4) {
+                SearchButton { model.isSearching = true }
+                    .focusEffectDisabled()
+                SidebarRow(title: "All Tasks", symbol: AllTasksView.symbol, isSelected: model.isAllTasks) {
+                    model.destination = .allTasks
+                }
+                .help("Every project on one board (⇧⌘A)")
+            }
+            .padding(.horizontal, -6)
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)

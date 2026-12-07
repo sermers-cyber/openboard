@@ -26,6 +26,8 @@ struct PaletteCommand: Identifiable {
             PaletteCommand(id: "new-project", title: "New Project…", symbol: "plus.square", shortcut: "⇧⌘N",
                            keywords: "create add space") { $0.beginNewProject() },
             PaletteCommand(id: "home", title: "Go to Home", symbol: "house", shortcut: "⌘0") { $0.destination = .home },
+            PaletteCommand(id: "all-tasks", title: "Go to All Tasks", symbol: AllTasksView.symbol, shortcut: "⇧⌘A",
+                           keywords: "board every project everything") { $0.destination = .allTasks },
             PaletteCommand(id: "all-projects", title: "All Projects…", symbol: "list.bullet", shortcut: "⌘P",
                            keywords: "list switch go projects") { $0.showProjectList() },
             PaletteCommand(id: "manage", title: "Manage Projects…", symbol: "folder.badge.gearshape", shortcut: "⌥⌘P",

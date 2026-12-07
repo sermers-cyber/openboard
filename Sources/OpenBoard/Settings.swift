@@ -170,13 +170,14 @@ enum DoneWindow: String, CaseIterable, Identifiable {
 }
 
 enum LaunchPage: String, CaseIterable, Identifiable {
-    case home, lastProject
+    case home, allTasks, lastProject
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .home: "Home"
+        case .allTasks: "All Tasks"
         case .lastProject: "Last viewed project"
         }
     }

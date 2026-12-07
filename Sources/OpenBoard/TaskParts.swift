@@ -48,6 +48,9 @@ struct TaskCard: View {
     let identifier: String
     let labels: [TaskLabel]
     var module: Module?
+    /// On All Tasks: whose card this is, and its lane when the column's name doesn't say it.
+    var projectTag: Project?
+    var laneTag: String?
     let isSelected: Bool
     /// In-place rename: the card shows a text field while `isRenaming`; a click on the title calls
     /// `onTitleClick`, and the field reports the new title (or `nil` for Escape) to `onRename`.
@@ -73,6 +76,8 @@ struct TaskCard: View {
 
     private var hasProperties: Bool {
         priorityShown
+            || projectTag != nil
+            || laneTag != nil
             || (showsDueDate && task.dueDate != nil)
             || (showsLabels && !labels.isEmpty)
             || (showsModule && module != nil)
@@ -102,6 +107,17 @@ struct TaskCard: View {
             }
             if hasProperties {
                 FlowLayout(spacing: 4) {
+                    if let projectTag {
+                        Chip {
+                            ProjectGlyph(icon: projectTag.icon, size: 10)
+                            Text(projectTag.name).lineLimit(1)
+                        }
+                        .help("Project: \(projectTag.name)")
+                    }
+                    if let laneTag {
+                        Chip { Text(laneTag).lineLimit(1).foregroundStyle(.secondary) }
+                            .help("Lane: \(laneTag)")
+                    }
                     if priorityShown {
                         Chip { PriorityIcon(priority: task.priority) }
                     }

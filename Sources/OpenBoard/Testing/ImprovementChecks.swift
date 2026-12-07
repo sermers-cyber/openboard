@@ -11,21 +11,22 @@ enum ImprovementChecks {
         await checkTrashDrop(model: model, window: window, output: output)
         await checkHelp(window: window, output: output)
         await checkSettingsButton(model: model, window: window, output: output)
+        await AllTasksChecks.run(model: model, window: window, output: output)
     }
 
     // MARK: - Helpers
 
-    private static func report(_ prefix: String, _ name: String, _ passed: Bool, _ seen: @autoclosure () -> String = "") {
+    static func report(_ prefix: String, _ name: String, _ passed: Bool, _ seen: @autoclosure () -> String = "") {
         let line = "\(prefix) \(name): " + (passed ? "PASS" : "FAIL \(seen())")
         FileHandle.standardError.write(Data((line + "\n").utf8))
     }
 
-    private static func pause(_ milliseconds: Int = 500) async {
+    static func pause(_ milliseconds: Int = 500) async {
         try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 
     /// A point of the board's coordinate space (top-left origin) in window coordinates.
-    private static func windowPoint(_ point: CGPoint, model: AppModel, window: NSWindow) -> NSPoint? {
+    static func windowPoint(_ point: CGPoint, model: AppModel, window: NSWindow) -> NSPoint? {
         func scrollViews(in view: NSView) -> [NSScrollView] {
             ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews(in:))
         }
@@ -38,7 +39,7 @@ enum ImprovementChecks {
         return board.convert(local, to: nil)
     }
 
-    private static func click(_ location: NSPoint, in window: NSWindow) async {
+    static func click(_ location: NSPoint, in window: NSWindow) async {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             if let event = NSEvent.mouseEvent(
                 with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

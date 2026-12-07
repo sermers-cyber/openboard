@@ -19,7 +19,8 @@ struct BoardView: View {
     /// Untouched lanes shrink a little (to `Board.minLaneWidth`) before the board scrolls sideways.
     private var widths: (byLane: [String: CGFloat], automatic: CGFloat) {
         let count = CGFloat(max(1, columns.count))
-        let room = viewportWidth - 32 - Board.laneSpacing * count - AddLaneColumn.collapsedWidth
+        let addColumn = model.isAllTasks ? -Board.laneSpacing : AddLaneColumn.collapsedWidth
+        let room = viewportWidth - 32 - Board.laneSpacing * count - addColumn
         return LaneWidths.layout(laneIDs: columns.map(\.id), overrides: model.laneWidthOverrides, room: room)
     }
 
@@ -36,8 +37,10 @@ struct BoardView: View {
                                 .offset(x: (Board.laneSpacing + LaneResizeHandle.hitWidth) / 2)
                         }
                 }
-                AddLaneColumn(model: model)
-                    .environment(\.laneWidth, widths.automatic)
+                if !model.isAllTasks {
+                    AddLaneColumn(model: model)
+                        .environment(\.laneWidth, widths.automatic)
+                }
             }
             .padding(16)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -202,7 +205,7 @@ private struct LaneColumn: View {
 
     private var newTaskButton: some View {
         Button {
-            model.addingTaskInLaneID = lane.id
+            model.addTask(to: lane)
         } label: {
             Label("New task", systemImage: "plus")
                 .font(.system(size: 12, weight: .medium))
@@ -238,11 +241,14 @@ private struct BoardCard: View {
     }
 
     var body: some View {
-        TaskCard(
+        let tags = model.boardTags(for: task)
+        return TaskCard(
             task: task,
             identifier: model.identifier(of: task),
             labels: model.labels(of: task),
             module: model.module(of: task),
+            projectTag: tags.project,
+            laneTag: tags.laneName,
             isSelected: model.selectedTaskID == task.id,
             isRenaming: model.renamingTaskID == task.id,
             onTitleClick: { model.clickTitle(of: task) },
@@ -323,24 +329,28 @@ private struct LaneHeader: View {
             Spacer(minLength: 4)
             Group {
                 Button {
-                    model.addingTaskInLaneID = lane.id
+                    model.addTask(to: lane)
                 } label: {
                     Image(systemName: "plus")
                 }
                 .glassButton(circle: true)
                 .help("Add a task to \(lane.name)")
-                Menu {
-                    LaneMenu(model: model, lane: lane)
-                } label: {
-                    Image(systemName: "ellipsis")
+                if !AllTasks.isColumn(lane) {
+                    Menu {
+                        LaneMenu(model: model, lane: lane)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .glassMenu(circle: true)
+                    .help("Lane options")
                 }
-                .glassMenu(circle: true)
-                .help("Lane options")
             }
             .controlSize(.small)
             .foregroundStyle(.secondary)
         }
-        .contextMenu { LaneMenu(model: model, lane: lane) }
+        .contextMenu {
+            if !AllTasks.isColumn(lane) { LaneMenu(model: model, lane: lane) }
+        }
     }
 }
 

@@ -196,6 +196,8 @@ private struct PageCard: View {
             if let project = model.selectedProject {
                 ProjectView(model: model, project: project)
             }
+        case .allTasks:
+            AllTasksView(model: model)
         case .home, nil:
             HomeView(model: model)
         }

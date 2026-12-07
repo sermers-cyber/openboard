@@ -4,6 +4,7 @@ import SwiftUI
 
 enum Destination: Hashable {
     case home
+    case allTasks
     case project(String)
 }
 
@@ -86,6 +87,10 @@ final class AppModel {
     /// Tasks of the selected project, or of every active project on Home.
     private(set) var tasks: [TaskItem] = []
     private var tasksByLane: [String: [TaskItem]] = [:]
+    /// Every project's lanes, labels, and modules, loaded while All Tasks shows.
+    private(set) var lanesByProject: [String: [Lane]] = [:]
+    private(set) var labelsByProject: [String: [TaskLabel]] = [:]
+    private(set) var modulesByProject: [String: [Module]] = [:]
     /// Sidebar pins of every active project.
     private(set) var pinsByProject: [String: [Pin]] = [:]
 
@@ -246,7 +251,10 @@ final class AppModel {
         laneWidthOverrides = defaults.dictionary(forKey: SettingKey.laneWidths) as? [String: Double] ?? [:]
         projects = attempt { try store.projects(includeArchived: false) } ?? []
         lastSpaceID = defaults.string(forKey: SettingKey.lastProjectID)
-        if defaults.choice(SettingKey.launchPage, default: LaunchPage.lastProject) == .lastProject,
+        let launchPage = defaults.choice(SettingKey.launchPage, default: LaunchPage.lastProject)
+        if launchPage == .allTasks {
+            destination = .allTasks
+        } else if launchPage == .lastProject,
            let lastProject = defaults.string(forKey: SettingKey.lastProjectID),
            projects.contains(where: { $0.id == lastProject }) {
             destination = .project(lastProject)
@@ -296,12 +304,25 @@ final class AppModel {
 
     /// The task panel shows beside the page while a work item is selected on the Board tab.
     var showsInspector: Bool {
+        if isAllTasks { return selectedTask != nil }
         guard case .project = destination else { return false }
         return projectTab == .workItems && selectedTask != nil
     }
 
     func history(of task: TaskItem) -> [TaskChange] {
         (try? store.taskHistory(taskId: task.id)) ?? []
+    }
+
+    var isAllTasks: Bool {
+        destination == .allTasks
+    }
+
+    /// What a card on All Tasks says about where it lives: its project, and its lane's name when that
+    /// differs from the column's.
+    func boardTags(for task: TaskItem) -> (project: Project?, laneName: String?) {
+        guard isAllTasks else { return (nil, nil) }
+        let lane = lanes(forProject: task.projectId).first { $0.id == task.laneId }
+        return (project(of: task), lane.flatMap { $0.name == task.status.title ? nil : $0.name })
     }
 
     var selectedTask: TaskItem? {
@@ -344,11 +365,13 @@ final class AppModel {
 
     func lanes(forProject projectID: String) -> [Lane] {
         if projectID == selectedProject?.id { return lanes }
+        if isAllTasks, let loaded = lanesByProject[projectID] { return loaded }
         return attempt { try store.lanes(projectId: projectID) } ?? []
     }
 
     func labels(forProject projectID: String) -> [TaskLabel] {
         if projectID == selectedProject?.id { return labels }
+        if isAllTasks, let loaded = labelsByProject[projectID] { return loaded }
         return attempt { try store.labels(projectId: projectID) } ?? []
     }
 
@@ -389,6 +412,7 @@ final class AppModel {
 
     func modules(forProject projectID: String) -> [Module] {
         if projectID == selectedProject?.id { return modules }
+        if isAllTasks, let loaded = modulesByProject[projectID] { return loaded }
         return attempt { try store.modules(projectId: projectID) } ?? []
     }
 
@@ -425,6 +449,15 @@ final class AppModel {
             labels = attempt { try store.labels(projectId: id) } ?? []
             modules = attempt { try store.modules(projectId: id) } ?? []
             tasks = attempt { try store.tasks(projectId: id) } ?? []
+        case .allTasks:
+            lanes = AllTasks.columns
+            labels = []
+            modules = []
+            lanesByProject = loaded { try store.lanes(projectId: $0) }
+            labelsByProject = loaded { try store.labels(projectId: $0) }
+            modulesByProject = loaded { try store.modules(projectId: $0) }
+            let all = projects.flatMap { project in attempt { try store.tasks(projectId: project.id) } ?? [] }
+            tasks = AllTasks.ordered(all, projects: projects, lanes: lanesByProject)
         case .home, nil:
             lanes = []
             labels = []
@@ -433,7 +466,7 @@ final class AppModel {
         }
         labelFilter = labelFilter.filter { id in labels.contains { $0.id == id } }
         if let moduleFilter, !modules.contains(where: { $0.id == moduleFilter }) { self.moduleFilter = nil }
-        tasksByLane = Dictionary(grouping: tasks, by: \.laneId)
+        indexTasks()
         if let selectedTaskID, !tasks.contains(where: { $0.id == selectedTaskID }) {
             self.selectedTaskID = nil
         }
@@ -505,7 +538,18 @@ final class AppModel {
     /// Takes a saved task back from the store.
     func replaceLocally(_ task: TaskItem, at index: Int) {
         tasks[index] = task
-        tasksByLane = Dictionary(grouping: tasks, by: \.laneId)
+        indexTasks()
+    }
+
+    /// On All Tasks a card's column is its status; elsewhere it is its lane.
+    private func indexTasks() {
+        tasksByLane = Dictionary(grouping: tasks) { isAllTasks ? AllTasks.columnID($0.status) : $0.laneId }
+    }
+
+    private func loaded<T>(_ read: (String) throws -> [T]) -> [String: [T]] {
+        Dictionary(uniqueKeysWithValues: projects.map { project in
+            (project.id, attempt { try read(project.id) } ?? [])
+        })
     }
 
     // MARK: One thing open at a time

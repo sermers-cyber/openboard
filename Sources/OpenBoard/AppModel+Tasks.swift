@@ -10,6 +10,15 @@ extension AppModel {
         defaults.choice(SettingKey.newTaskPosition, default: NewTaskPosition.bottom) == .top
     }
 
+    /// A column's + and New task: the inline field on a project's board, the sheet on All Tasks.
+    func addTask(to lane: Lane) {
+        if AllTasks.isColumn(lane) {
+            beginNewTask()
+        } else {
+            addingTaskInLaneID = lane.id
+        }
+    }
+
     /// Opens the "New work item" sheet for `lane`, or the first To Do lane of the project on screen
     /// (from Home, the one whose page the sidebar shows).
     func beginNewTask(in lane: Lane? = nil) {

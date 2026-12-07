@@ -264,6 +264,8 @@ struct LiftedCard: View {
                 identifier: model.identifier(of: task),
                 labels: model.labels(of: task),
                 module: model.module(of: task),
+                projectTag: model.boardTags(for: task).project,
+                laneTag: model.boardTags(for: task).laneName,
                 isSelected: false
             )
             .frame(width: pointer.size.width)
