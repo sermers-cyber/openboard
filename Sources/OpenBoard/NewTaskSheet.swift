@@ -22,7 +22,7 @@ struct NewTaskSheet: View {
     private var modules: [Module] { model.modules(forProject: draft.projectID) }
 
     private var canCreate: Bool {
-        !draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+        draft.canCreate
     }
 
     private var isEditing: Bool { draft.editingTaskID != nil }
@@ -34,9 +34,15 @@ struct NewTaskSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // The work item goes on the board you're on; its project shows here, not as a choice.
+            // The work item goes on the board you're on; its project shows here, not as a choice. Only
+            // All Tasks, which belongs to no project, asks for one.
             HStack(spacing: 6) {
-                if let project = model.project(withID: draft.projectID) {
+                if draft.pickedStatus != nil {
+                    projectPicker
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                } else if let project = model.project(withID: draft.projectID) {
                     ProjectTile(icon: project.icon, size: 18)
                     Text(project.name).foregroundStyle(.secondary)
                     Image(systemName: "chevron.right")
@@ -57,8 +63,9 @@ struct NewTaskSheet: View {
                 .frame(minHeight: 220, maxHeight: 460)
 
             FlowLayout(spacing: 6) {
-                PropertyMenu(symbol: lanes.first { $0.id == draft.laneID }?.status.symbol ?? "circle",
-                             title: lanes.first { $0.id == draft.laneID }?.name ?? "Status") {
+                PropertyMenu(symbol: lanes.first { $0.id == draft.laneID }?.status.symbol
+                                 ?? draft.pickedStatus?.symbol ?? "circle",
+                             title: lanes.first { $0.id == draft.laneID }?.name ?? draft.pickedStatus?.title ?? "Status") {
                     Picker("Status", selection: $draft.laneID) {
                         ForEach(lanes, id: \.id) { Label($0.name, systemImage: $0.status.symbol).tag($0.id) }
                     }
@@ -129,6 +136,30 @@ struct NewTaskSheet: View {
         .padding(20)
         .frame(width: 820)
         .onAppear { focused = .title }
+    }
+
+    private var projectPicker: some View {
+        let chosen = model.project(withID: draft.projectID)
+        return Menu {
+            ForEach(model.projects, id: \.id) { project in
+                Toggle(project.name, isOn: Binding(
+                    get: { draft.projectID == project.id },
+                    set: { if $0 && draft.projectID != project.id { model.setProject(project.id, of: &draft) } }
+                ))
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if let chosen {
+                    ProjectGlyph(icon: chosen.icon, size: 11)
+                    Text(chosen.name)
+                } else {
+                    Text("Choose Project")
+                }
+            }
+        }
+        .glassMenu()
+        .controlSize(.small)
+        .help("The project this work item goes to")
     }
 
     private var labelSummary: String {

@@ -61,6 +61,13 @@ struct TaskDraft: Identifiable {
     var moduleID: String?
     /// The work item being edited; `nil` for a new one.
     var editingTaskID: String?
+    /// Set when the sheet was opened from All Tasks: it then offers the project, and `projectID` and
+    /// `laneID` are empty until one is chosen.
+    var pickedStatus: TaskStatus?
+
+    var canCreate: Bool {
+        !title.trimmingCharacters(in: .whitespaces).isEmpty && !laneID.isEmpty
+    }
 }
 
 extension TaskDraft {
@@ -364,12 +371,14 @@ final class AppModel {
     }
 
     func lanes(forProject projectID: String) -> [Lane] {
+        if projectID.isEmpty { return [] }
         if projectID == selectedProject?.id { return lanes }
         if isAllTasks, let loaded = lanesByProject[projectID] { return loaded }
         return attempt { try store.lanes(projectId: projectID) } ?? []
     }
 
     func labels(forProject projectID: String) -> [TaskLabel] {
+        if projectID.isEmpty { return [] }
         if projectID == selectedProject?.id { return labels }
         if isAllTasks, let loaded = labelsByProject[projectID] { return loaded }
         return attempt { try store.labels(projectId: projectID) } ?? []
@@ -411,6 +420,7 @@ final class AppModel {
     }
 
     func modules(forProject projectID: String) -> [Module] {
+        if projectID.isEmpty { return [] }
         if projectID == selectedProject?.id { return modules }
         if isAllTasks, let loaded = modulesByProject[projectID] { return loaded }
         return attempt { try store.modules(projectId: projectID) } ?? []

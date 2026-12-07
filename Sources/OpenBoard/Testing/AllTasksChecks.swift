@@ -11,6 +11,7 @@ enum AllTasksChecks {
         await checkPage(model: model, window: window, output: output)
         checkSlots()
         await checkMoves(model: model, window: window, output: output)
+        await checkCreating(model: model, window: window, output: output)
     }
 
     private static func report(_ name: String, _ passed: Bool, _ seen: @autoclosure () -> String = "") {
@@ -282,6 +283,84 @@ enum AllTasksChecks {
         }
         _ = try? model.store.setProjectArchived(id: bare.id, archived: true)
         model.reload()
+    }
+
+    // MARK: - Creating
+
+    private static func checkCreating(model: AppModel, window: NSWindow, output: URL) async {
+        await show(model)
+        model.defaults.removeObject(forKey: SettingKey.allTasksProject)
+        let website = model.projects[0]
+        let reading = model.projects[1]
+
+        model.addTask(to: column(.done, model))
+        var draft = model.taskDraft
+        report("a column opens the sheet with its status",
+               draft?.pickedStatus == .done && model.addingTaskInLaneID == nil, "\(String(describing: draft?.pickedStatus))")
+        report("no project the first time", draft?.projectID == "" && draft?.canCreate == false)
+        draft?.title = "From All Tasks"
+        report("a title alone is not enough", draft?.canCreate == false)
+        await pause(900)
+        if let sheet = window.attachedSheet {
+            SnapshotRunner.capture(sheet, to: output.appending(path: "alltasks-sheet-empty.png"))
+        }
+        model.taskDraft = nil
+        await pause()
+
+        model.beginNewTask()
+        report("⌘N starts in To Do", model.taskDraft?.pickedStatus == .todo)
+        guard var chosen = model.taskDraft else { return report("create setup", false) }
+        model.taskDraft = nil
+        chosen.title = "From All Tasks"
+        chosen.notes = "keep me"
+        chosen.priority = .high
+        model.setProject(website.id, of: &chosen)
+        chosen.labelIDs = Set(model.labels(forProject: website.id).prefix(1).map(\.id))
+        chosen.moduleID = model.modules(forProject: website.id).first?.id
+        model.setProject(reading.id, of: &chosen)
+        let readingLanes = (try? model.store.lanes(projectId: reading.id)) ?? []
+        report("another project keeps the text and status",
+               chosen.title == "From All Tasks" && chosen.notes == "keep me" && chosen.priority == .high
+                   && readingLanes.first { $0.id == chosen.laneID }?.status == .todo)
+        report("and drops labels and module", chosen.labelIDs.isEmpty && chosen.moduleID == nil && chosen.canCreate)
+        model.create(chosen)
+        let made = model.tasks.first { $0.title == "From All Tasks" }
+        report("lands in that project and column", made?.projectId == reading.id && made?.status == .todo
+               && model.tasks(in: column(.todo, model)).contains { $0.id == made?.id })
+
+        model.addTask(to: column(.backlog, model))
+        report("last project preselected", model.taskDraft?.projectID == reading.id && model.taskDraft?.laneID != "",
+               "\(String(describing: model.taskDraft?.projectID))")
+        await pause(900)
+        if let sheet = window.attachedSheet {
+            for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                NSApp.appearance = NSAppearance(named: appearance)
+                await pause()
+                SnapshotRunner.capture(sheet, to: output.appending(path: "alltasks-sheet-\(mode).png"))
+            }
+            NSApp.appearance = NSAppearance(named: .aqua)
+        }
+        model.taskDraft = nil
+        await pause()
+
+        model.defaults.set("gone", forKey: SettingKey.allTasksProject)
+        model.beginNewTask()
+        report("a gone project is not preselected", model.taskDraft?.projectID == "")
+        model.taskDraft = nil
+
+        model.destination = .project(website.id)
+        model.projectTab = .workItems
+        await pause()
+        if let todo = model.lanes.first(where: { $0.status == .todo }) {
+            model.addTask(to: todo)
+            report("a project board keeps the inline field", model.addingTaskInLaneID == todo.id && model.taskDraft == nil)
+            model.cancelNewTask()
+        }
+        model.beginNewTask()
+        report("a project's sheet has its project already",
+               model.taskDraft?.projectID == website.id && model.taskDraft?.pickedStatus == nil)
+        model.taskDraft = nil
+        await pause()
     }
 }
 #endif

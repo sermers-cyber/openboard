@@ -13,7 +13,7 @@ extension AppModel {
     /// A column's + and New task: the inline field on a project's board, the sheet on All Tasks.
     func addTask(to lane: Lane) {
         if AllTasks.isColumn(lane) {
-            beginNewTask()
+            beginNewTask(in: lane)
         } else {
             addingTaskInLaneID = lane.id
         }
@@ -22,6 +22,10 @@ extension AppModel {
     /// Opens the "New work item" sheet for `lane`, or the first To Do lane of the project on screen
     /// (from Home, the one whose page the sidebar shows).
     func beginNewTask(in lane: Lane? = nil) {
+        if isAllTasks, lane.map(AllTasks.isColumn) ?? true, !projects.isEmpty {
+            beginNewTaskOnAllTasks(status: lane?.status ?? .todo)
+            return
+        }
         let projectID = lane?.projectId ?? selectedProject?.id ?? spaceProject?.id ?? projects.first?.id
         guard let projectID else {
             beginNewProject()
@@ -35,6 +39,29 @@ extension AppModel {
             draft.moduleID = moduleFilter
         }
         taskDraft = draft
+    }
+
+    /// All Tasks has no project of its own: the sheet starts on the one chosen there last, or none.
+    private func beginNewTaskOnAllTasks(status: TaskStatus) {
+        var draft = TaskDraft(projectID: "", laneID: "")
+        draft.pickedStatus = status
+        if let last = defaults.string(forKey: SettingKey.allTasksProject), projects.contains(where: { $0.id == last }) {
+            setProject(last, of: &draft)
+        }
+        taskDraft = draft
+    }
+
+    /// Moves a draft to another project, keeping what was written and the status. Labels and module
+    /// belong to a project, so they are cleared.
+    func setProject(_ projectID: String, of draft: inout TaskDraft) {
+        let status = lanes(forProject: draft.projectID).first { $0.id == draft.laneID }?.status ?? draft.pickedStatus ?? .todo
+        let available = lanes(forProject: projectID)
+        let lane = available.first { $0.status == status } ?? available.first { $0.status == .todo } ?? available.first
+        draft.projectID = projectID
+        draft.laneID = lane?.id ?? ""
+        draft.pickedStatus = lane?.status ?? status
+        draft.labelIDs = []
+        draft.moduleID = nil
     }
 
     /// Creates the task described by `draft`. Returns `false` and shows the error when the store refuses.
@@ -51,6 +78,7 @@ extension AppModel {
         if !draft.labelIDs.isEmpty {
             attempt { try store.setTaskLabels(taskId: task.id, labelIds: Array(draft.labelIDs)) }
         }
+        if draft.pickedStatus != nil { defaults.set(draft.projectID, forKey: SettingKey.allTasksProject) }
         reloadTasks()
         return true
     }
