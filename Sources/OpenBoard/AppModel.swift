@@ -33,6 +33,8 @@ struct DraggedTask: Equatable {
     let taskID: String
     let height: CGFloat
     var target: DropTarget?
+    /// Over the board's trash: releasing archives the card.
+    var overTrash = false
     /// Released: the lifted card is gliding home and the real card waits, unseen, in its final spot.
     var isLanding = false
 }

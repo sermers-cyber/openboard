@@ -680,7 +680,8 @@ enum SnapshotRunner {
             let others = model.visibleTasks(in: lane).filter { $0.id != task.id }
             let y = others.indices.contains(slot)
                 ? (drag.geometry.cards[others[slot].id]?.minY ?? laneFrame.midY) + 4
-                : laneFrame.maxY - 40
+                // Above the trash, which takes the bottom center of the board.
+                : laneFrame.maxY - 140
             return CGPoint(x: laneFrame.midX, y: y)
         }
         for step in 1...12 {

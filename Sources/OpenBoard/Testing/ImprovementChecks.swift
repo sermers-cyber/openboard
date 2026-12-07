@@ -8,6 +8,7 @@ enum ImprovementChecks {
         await checkQuickAdd(model: model, window: window)
         await checkWidths(model: model, window: window, output: output)
         await checkTrashUndo(model: model, window: window)
+        await checkTrashDrop(model: model, window: window, output: output)
         await checkHelp(window: window, output: output)
     }
 
@@ -166,6 +167,64 @@ enum ImprovementChecks {
             report("TRASH", "beside an archived card", false, "too few cards")
         }
         await pause()
+    }
+
+    private static func checkTrashDrop(model: AppModel, window: NSWindow, output: URL) async {
+        NSApp.appearance = NSAppearance(named: .aqua)
+        let project = model.projects[0]
+        model.destination = .project(project.id)
+        model.projectTab = .workItems
+        await pause()
+        guard let doing = model.lanes.first(where: { $0.status == .doing }),
+              let task = model.visibleTasks(in: doing).first,
+              let frame = model.boardDrag.geometry.cards[task.id]
+        else { return report("TRASH", "drag setup", false, "no card") }
+        let drag = model.boardDrag
+        let grab = CGPoint(x: frame.midX, y: frame.midY)
+        func move(to point: CGPoint) async {
+            drag.update(task, location: point, start: grab, model: model)
+            await pause(300)
+        }
+        func archived() -> Bool { model.archivedTasks(forProject: project.id).contains { $0.id == task.id } }
+        func overTrash() async -> Bool {
+            await move(to: CGPoint(x: grab.x + 20, y: grab.y + 20))
+            guard let trash = drag.geometry.trash else { return false }
+            await move(to: CGPoint(x: trash.midX, y: trash.midY))
+            return model.dragging?.overTrash == true && model.dragging?.target == nil
+        }
+
+        report("TRASH", "hidden without a drag", drag.geometry.trash == nil, "\(drag.geometry.trash as Any)")
+        let over = await overTrash()
+        report("TRASH", "over the trash", over, "\(model.dragging as Any), trash \(drag.geometry.trash as Any)")
+        if let trash = drag.geometry.trash {
+            report("TRASH", "bottom center", abs(trash.midX - drag.viewportWidth / 2) < 2, "\(trash) of \(drag.viewportWidth)")
+        }
+        for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            NSApp.appearance = NSAppearance(named: appearance)
+            await pause()
+            SnapshotRunner.capture(window, to: output.appending(path: "trash-\(mode).png"))
+        }
+        NSApp.appearance = NSAppearance(named: .aqua)
+
+        await move(to: grab)
+        report("TRASH", "back over a lane", model.dragging?.overTrash == false && model.dragging?.target?.laneID == doing.id,
+               "\(model.dragging as Any)")
+
+        // A gesture cut short while over the trash puts the card back.
+        _ = await overTrash()
+        drag.abandon(task, model: model)
+        await pause(900)
+        report("TRASH", "cancelled gesture", !archived() && model.dragging == nil && model.trashUndo.isEmpty,
+               "archived \(archived()), dragging \(model.dragging != nil)")
+
+        _ = await overTrash()
+        drag.end(task, model: model)
+        await pause(900)
+        report("TRASH", "drop archives", archived() && model.dragging == nil && !drag.isActive && drag.geometry.trash == nil,
+               "archived \(archived()), dragging \(model.dragging != nil)")
+        SnapshotRunner.press("z", [.command])
+        await pause()
+        report("TRASH", "drop undone", model.tasks.first { $0.id == task.id }?.laneId == doing.id, "not back")
     }
 
     // MARK: - Help

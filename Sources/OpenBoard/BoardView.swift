@@ -48,8 +48,10 @@ struct BoardView: View {
             drag.viewportWidth = $0
             viewportWidth = $0
         }
-        .coordinateSpace(.named(Board.space))
         .overlay(alignment: .topLeading) { LiftedCard(model: model, pointer: drag.pointer) }
+        .overlay(alignment: .bottom) { TrashTarget(model: model, geometry: drag.geometry) }
+        // After the overlays: the trash measures itself in this space.
+        .coordinateSpace(.named(Board.space))
         .onAppear { drag.scrollBy = scrollHorizontally(by:) }
         // Switching to the list takes the field away without a click inside it; this saves what was typed.
         .onDisappear { model.addingTaskInLaneID = nil }

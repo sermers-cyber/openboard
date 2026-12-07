@@ -9,6 +9,7 @@ final class BoardGeometry {
     var laneContents: [String: CGRect] = [:]
     var cards: [String: CGRect] = [:]
     var placeholders: [String: CGRect] = [:]
+    var trash: CGRect?
 }
 
 /// The lifted card under the mouse. Kept apart from the model so a mouse move redraws only this card.
@@ -19,6 +20,8 @@ final class DragPointer {
     var grabOffset: CGSize = .zero
     var location: CGPoint = .zero
     var isLifted = false
+    /// Dropped on the trash: the card shrinks away into it.
+    var isVanishing = false
     /// Where the card glides after the mouse comes up: its landing slot, or back home.
     var landing: CGPoint?
 
@@ -41,6 +44,8 @@ final class BoardDrag {
     /// A plain curve, not a spring: it ends exactly on time, so the real card takes over without a wait.
     private static let landingMotion = Animation.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.17)
     private static let edgeZone: CGFloat = 64
+    /// How far around the trash a release still counts.
+    private static let trashReach: CGFloat = 14
     private static let maxScrollStep: CGFloat = 22
 
     var isActive: Bool {
@@ -60,7 +65,9 @@ final class BoardDrag {
     func end(_ task: TaskItem, model: AppModel) {
         guard pointer.task?.id == task.id, pointer.landing == nil, let dragging = model.dragging else { return }
         autoScroll?.cancel()
-        if let target = dragging.target, let lane = model.lanes.first(where: { $0.id == target.laneID }) {
+        if dragging.overTrash, let trash = geometry.trash {
+            vanish(task, into: trash, model: model)
+        } else if let target = dragging.target, let lane = model.lanes.first(where: { $0.id == target.laneID }) {
             let landing = geometry.placeholders[lane.id]?.origin ?? estimatedSlotOrigin(of: target, model: model)
             land(task.id, in: lane, at: target.slot, model: model)
             glide(to: landing) { [self] in finishLanding(task.id, model: model) }
@@ -77,6 +84,7 @@ final class BoardDrag {
     func abandon(_ task: TaskItem, model: AppModel) {
         guard pointer.task?.id == task.id, pointer.landing == nil else { return }
         model.dragging?.target = nil
+        model.dragging?.overTrash = false
         end(task, model: model)
     }
 
@@ -100,9 +108,13 @@ final class BoardDrag {
 
     private func retarget(model: AppModel) {
         guard let dragging = model.dragging else { return }
-        let target = target(at: pointer.location, dragging: dragging, model: model)
-        if target != dragging.target {
-            withAnimation(Board.motion) { model.dragging?.target = target }
+        let overTrash = geometry.trash?.insetBy(dx: -Self.trashReach, dy: -Self.trashReach).contains(pointer.location) ?? false
+        let target = overTrash ? nil : target(at: pointer.location, dragging: dragging, model: model)
+        if target != dragging.target || overTrash != dragging.overTrash {
+            withAnimation(Board.motion) {
+                model.dragging?.target = target
+                model.dragging?.overTrash = overTrash
+            }
         }
     }
 
@@ -162,6 +174,23 @@ final class BoardDrag {
         }
     }
 
+    /// Archives the task at once and shrinks the lifted card into the trash.
+    private func vanish(_ task: TaskItem, into trash: CGRect, model: AppModel) {
+        // A text field left focused would take the next ⌘Z instead of the trash.
+        if let window = NSApp.keyWindow, window.firstResponder is NSText { window.makeFirstResponder(nil) }
+        withAnimation(Board.motion) {
+            model.dragging?.isLanding = true
+            model.trash(task)
+        }
+        withAnimation(Self.landingMotion, completionCriteria: .removed) {
+            pointer.landing = CGPoint(x: trash.midX - pointer.size.width / 2, y: trash.midY - pointer.size.height / 2)
+            pointer.isLifted = false
+            pointer.isVanishing = true
+        } completion: { [self] in
+            finishLanding(task.id, model: model)
+        }
+    }
+
     /// The real card takes the lifted card's place without animating.
     private func finishLanding(_ taskID: String, model: AppModel) {
         model.settle(taskID)
@@ -174,6 +203,7 @@ final class BoardDrag {
         pointer.task = nil
         pointer.landing = nil
         pointer.isLifted = false
+        pointer.isVanishing = false
         NSCursor.pop()
     }
 
@@ -231,11 +261,19 @@ struct LiftedCard: View {
             .frame(width: pointer.size.width)
             .shadow(color: .black.opacity(pointer.isLifted ? 0.2 : 0), radius: pointer.isLifted ? 16 : 0,
                     y: pointer.isLifted ? 10 : 0)
-            .scaleEffect(pointer.isLifted ? 1.03 : 1)
+            .scaleEffect(scale)
+            // Over the trash the card steps back, so the trash under the pointer stays in sight.
+            .opacity(pointer.isVanishing ? 0 : model.dragging?.overTrash == true ? 0.7 : 1)
             .rotationEffect(.degrees(pointer.isLifted ? 1.2 : 0))
             .offset(x: pointer.origin.x, y: pointer.origin.y)
             .allowsHitTesting(false)
             .transition(.identity)
         }
+    }
+
+    private var scale: CGFloat {
+        if pointer.isVanishing { return 0.1 }
+        if model.dragging?.overTrash == true { return 0.7 }
+        return pointer.isLifted ? 1.03 : 1
     }
 }
