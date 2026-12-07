@@ -88,6 +88,14 @@ final class BoardDrag {
         end(task, model: model)
     }
 
+    /// The board went away under the pointer, so the card's gesture will never end: drop the drag.
+    /// A card already gliding finishes on its own.
+    func cancel(model: AppModel) {
+        guard pointer.task != nil, pointer.landing == nil else { return }
+        model.endDrag()
+        reset()
+    }
+
     private func begin(_ task: TaskItem, at start: CGPoint, model: AppModel) {
         guard let frame = geometry.cards[task.id] else { return }
         geometry.placeholders = [:]

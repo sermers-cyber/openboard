@@ -225,6 +225,29 @@ enum ImprovementChecks {
         SnapshotRunner.press("z", [.command])
         await pause()
         report("TRASH", "drop undone", model.tasks.first { $0.id == task.id }?.laneId == doing.id, "not back")
+
+        // Leaving the board mid-drag (a shortcut while the mouse is down) removes the card's view, and
+        // with it the end of its gesture: the drag must not stay behind.
+        for (name, leave) in [
+            ("switch project", { model.destination = .project(model.projects[1].id) }),
+            ("switch tab", { model.projectTab = .overview }),
+        ] as [(String, () -> Void)] {
+            model.destination = .project(project.id)
+            model.projectTab = .workItems
+            await pause()
+            await move(to: CGPoint(x: grab.x + 20, y: grab.y + 20))
+            let started = model.dragging != nil
+            leave()
+            await pause(900)
+            report("TRASH", "\(name) mid-drag", started && model.dragging == nil && !drag.isActive && drag.geometry.trash == nil,
+                   "started \(started), dragging \(model.dragging != nil), trash \(drag.geometry.trash != nil)")
+            // Clear what a failed case left behind, so the next one starts clean.
+            drag.end(task, model: model)
+            await pause(600)
+        }
+        model.destination = .project(project.id)
+        model.projectTab = .workItems
+        await pause()
     }
 
     // MARK: - Help

@@ -92,6 +92,7 @@ final class AppModel {
     var destination: Destination? = .home {
         didSet {
             guard destination != oldValue else { return }
+            boardDrag.cancel(model: self)
             selectedTaskID = nil
             addingTaskInLaneID = nil
             clearFilters()
