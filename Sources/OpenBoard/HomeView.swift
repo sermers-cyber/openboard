@@ -72,6 +72,8 @@ struct HomeView: View {
                 .padding(28)
                 .frame(maxWidth: 1100, alignment: .leading)
             }
+            // The bar took a strip beside the cards where the system always shows scroll bars.
+            .scrollIndicators(.never)
         }
     }
 }
