@@ -1,10 +1,11 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Home's calendar of finished work: a month of days, brighter the more was done, with the day's tasks
-/// on a click, earlier months a step away, and how many days in a row something got finished.
+/// Home's calendar of finished work: two months of days side by side, brighter the more was done, with a
+/// day's tasks on a click, earlier months a step away, and how many days in a row something got finished.
 struct ActivityCard: View {
     let model: AppModel
+    /// The later of the two months.
     @ViewState private var month = Date.now
     @ViewState private var openDay: Date?
     @AppStorage(SettingKey.activityPalette) private var palette: ActivityPalette = .blueYellow
@@ -13,52 +14,44 @@ struct ActivityCard: View {
 
     private static let cell: CGFloat = 40
     private static let gap: CGFloat = 6
+    private static let monthWidth = cell * 7 + gap * 6
     private var calendar: Calendar { .current }
 
     var body: some View {
         let days = Activity.days(model.finished)
         let streaks = Activity.streaks(Set(days.keys))
         let colors = ActivityPalette.colors(palette, low: low, high: high)
-        let grid = Activity.grid(month: month)
-        Card(title: "Completed per day", symbol: "square.grid.3x3.fill") {
+        let earlier = calendar.date(byAdding: .month, value: -1, to: month) ?? month
+        Card(title: "Completed", symbol: "square.grid.3x3.fill") {
             VStack(alignment: .leading, spacing: 12) {
-                header(grid, days: days, streaks: streaks)
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.cell), spacing: Self.gap), count: 7),
-                          alignment: .leading, spacing: Self.gap) {
-                    ForEach(Array(weekdays.enumerated()), id: \.offset) { _, name in
-                        Text(name)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                header(streaks)
+                // One above the other in a window too narrow for both.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 36) {
+                        monthView(earlier, days: days, colors: colors)
+                        monthView(month, days: days, colors: colors)
                     }
-                    ForEach(Array(grid.enumerated()), id: \.offset) { _, day in
-                        if let day {
-                            cell(day, tasks: days[day] ?? [], colors: colors)
-                        } else {
-                            Color.clear.frame(width: Self.cell, height: Self.cell)
-                        }
+                    VStack(alignment: .leading, spacing: 18) {
+                        monthView(earlier, days: days, colors: colors)
+                        monthView(month, days: days, colors: colors)
                     }
                 }
-                .frame(width: Self.cell * 7 + Self.gap * 6)
                 legend(colors)
             }
         }
     }
 
-    private func header(_ grid: [Date?], days: [Date: [TaskItem]], streaks: (current: Int, best: Int)) -> some View {
-        let total = grid.compactMap { $0 }.reduce(0) { $0 + (days[$1]?.count ?? 0) }
-        return HStack(spacing: 10) {
+    private func header(_ streaks: (current: Int, best: Int)) -> some View {
+        HStack(spacing: 10) {
             Button { step(-1) } label: { Image(systemName: "chevron.left") }
                 .glassButton(circle: true)
+                .help("Earlier months")
                 .accessibilityLabel("Previous month")
-            Text(month.formatted(.dateTime.month(.wide).year()))
-                .font(.system(size: 13, weight: .semibold))
-                .frame(minWidth: 130)
             Button { step(1) } label: { Image(systemName: "chevron.right") }
                 .glassButton(circle: true)
                 .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
+                .help("Later months")
                 .accessibilityLabel("Next month")
-            Text(counted(UInt32(total), "task"))
-                .foregroundStyle(.secondary)
             Spacer()
             Label("Streak \(streaks.current) · best \(streaks.best)", systemImage: "flame")
                 .foregroundStyle(.secondary)
@@ -66,6 +59,37 @@ struct ActivityCard: View {
         }
         .font(.system(size: 12).monospacedDigit())
         .controlSize(.small)
+    }
+
+    private func monthView(_ month: Date, days: [Date: [TaskItem]], colors: [String]) -> some View {
+        let grid = Activity.grid(month: month)
+        let total = grid.compactMap { $0 }.reduce(0) { $0 + (days[$1]?.count ?? 0) }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(month.formatted(.dateTime.month(.wide).year()))
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text(counted(UInt32(total), "task"))
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.cell), spacing: Self.gap), count: 7),
+                      alignment: .leading, spacing: Self.gap) {
+                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, name in
+                    Text(name)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(Array(grid.enumerated()), id: \.offset) { _, day in
+                    if let day {
+                        cell(day, tasks: days[day] ?? [], colors: colors)
+                    } else {
+                        Color.clear.frame(width: Self.cell, height: Self.cell)
+                    }
+                }
+            }
+        }
+        .frame(width: Self.monthWidth)
     }
 
     private func cell(_ day: Date, tasks: [TaskItem], colors: [String]) -> some View {
