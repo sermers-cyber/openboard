@@ -38,9 +38,9 @@ struct ActivityCard: View {
                 }
                 // Takes the card's width, whatever is in it, so that the count can go down as well as up.
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: Int.self) {
-                    Activity.monthsThatFit($0.size.width, monthWidth: Self.monthWidth, spacing: Self.monthSpacing)
-                } action: { shown = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    shown = Activity.monthsThatFit(width, monthWidth: Self.monthWidth, spacing: Self.monthSpacing)
+                }
                 legend(colors)
             }
         }
