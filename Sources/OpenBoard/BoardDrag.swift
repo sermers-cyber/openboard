@@ -10,20 +10,29 @@ final class BoardGeometry {
     var cards: [String: CGRect] = [:]
     var placeholders: [String: CGRect] = [:]
     var trash: CGRect?
-    /// Which column view last reported a lane. SwiftUI can build a second copy of a column and drop it
-    /// at once; a copy going away must not erase what the one on screen reported.
-    private var reporters: [String: UUID] = [:]
+    /// What each column view reported, the latest last. SwiftUI can build a second copy of a column and
+    /// drop it at once, in either order, so a copy going away leaves the others' frames in place.
+    private var reports: [String: [(reporter: UUID, frame: CGRect?, content: CGRect?)]] = [:]
 
-    func report(lane id: String, frame: CGRect, by reporter: UUID) {
-        lanes[id] = frame
-        reporters[id] = reporter
+    func report(lane id: String, frame: CGRect? = nil, content: CGRect? = nil, by reporter: UUID) {
+        var list = reports[id] ?? []
+        var entry = list.first { $0.reporter == reporter } ?? (reporter, nil, nil)
+        if let frame { entry.frame = frame }
+        if let content { entry.content = content }
+        list.removeAll { $0.reporter == reporter }
+        list.append(entry)
+        reports[id] = list
+        publish(id)
     }
 
     func forget(lane id: String, by reporter: UUID) {
-        guard reporters[id] == reporter else { return }
-        lanes[id] = nil
-        laneContents[id] = nil
-        reporters[id] = nil
+        reports[id]?.removeAll { $0.reporter == reporter }
+        publish(id)
+    }
+
+    private func publish(_ id: String) {
+        lanes[id] = reports[id]?.compactMap(\.frame).last
+        laneContents[id] = reports[id]?.compactMap(\.content).last
     }
 }
 

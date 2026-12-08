@@ -143,6 +143,7 @@ extension AppModel {
     func moveProject(_ projectID: String, to index: Int) {
         guard let moved = attempt({ try store.moveProject(id: projectID, index: UInt32(max(0, index))) }) else { return }
         replaceProjectsLocally(moved)
+        if isAllTasks { reloadTasks() }
     }
 
     /// Every project, archived ones last, for Manage Projects.

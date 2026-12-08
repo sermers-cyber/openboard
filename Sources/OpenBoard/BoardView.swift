@@ -125,7 +125,7 @@ private struct LaneColumn: View {
             ScrollView(.vertical) {
                 content
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Board.space)) } action: {
-                        drag.geometry.laneContents[lane.id] = $0
+                        drag.geometry.report(lane: lane.id, content: $0, by: reporter)
                     }
                     .padding(.horizontal, 8)
                     .padding(.bottom, 4)

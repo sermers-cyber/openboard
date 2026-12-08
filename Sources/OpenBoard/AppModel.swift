@@ -64,6 +64,8 @@ struct TaskDraft: Identifiable {
     /// Set when the sheet was opened from All Tasks: it then offers the project, and `projectID` and
     /// `laneID` are empty until one is chosen.
     var pickedStatus: TaskStatus?
+    /// The lane taken because the chosen project had none of `pickedStatus`.
+    var standInLaneID: String?
 
     var canCreate: Bool {
         !title.trimmingCharacters(in: .whitespaces).isEmpty && !laneID.isEmpty
@@ -272,7 +274,10 @@ final class AppModel {
         watchOutsideChanges()
         // Here rather than on the field: scrolled far away, the field isn't there to hear it.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.addingTaskInLaneID = nil }
+            MainActor.assumeIsolated {
+                self?.addingTaskInLaneID = nil
+                self?.keepPendingTask()
+            }
         }
     }
 

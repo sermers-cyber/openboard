@@ -13,6 +13,7 @@ enum AllTasksChecks {
         await checkMoves(model: model, window: window, output: output)
         await checkCreating(model: model, window: window, output: output)
         await checkNewProject(model: model, window: window)
+        await checkReviewFindings(model: model, window: window)
     }
 
     private static func report(_ name: String, _ passed: Bool, _ seen: @autoclosure () -> String = "") {
@@ -422,6 +423,97 @@ enum AllTasksChecks {
 
         if let new { _ = try? model.store.setProjectArchived(id: new.id, archived: true) }
         model.reload()
+    }
+
+    // MARK: - Found in review
+
+    private static func checkReviewFindings(model: AppModel, window: NSWindow) async {
+        // A second copy of a column that reports last and then goes away must leave the first one's frame.
+        let geometry = BoardGeometry()
+        let (shown, copy) = (UUID(), UUID())
+        let frame = CGRect(x: 1, y: 2, width: 300, height: 400)
+        geometry.report(lane: "x", frame: frame, content: frame, by: shown)
+        geometry.report(lane: "x", frame: .zero, content: .zero, by: copy)
+        geometry.forget(lane: "x", by: copy)
+        report("a dropped copy leaves the shown column", geometry.lanes["x"] == frame && geometry.laneContents["x"] == frame,
+               "\(String(describing: geometry.lanes["x"]))")
+        geometry.forget(lane: "x", by: shown)
+        report("a column that goes is forgotten", geometry.lanes["x"] == nil)
+
+        let website = model.projects[0]
+        let reading = model.projects[1]
+
+        await show(model)
+        model.moveProject(reading.id, to: 0)
+        await pause()
+        report("reordering projects reorders the board",
+               model.tasks(in: column(.backlog, model)).map(\.id) == expected(.backlog, model))
+        model.moveProject(website.id, to: 0)
+        await pause()
+
+        if let plain = try? model.store.createProject(name: "No Progress"),
+           let lanes = try? model.store.lanes(projectId: plain.id),
+           let doing = lanes.first(where: { $0.status == .doing }),
+           let todo = lanes.first(where: { $0.status == .todo }),
+           (try? model.store.deleteLane(id: doing.id, moveTasksTo: todo.id)) != nil {
+            model.reload()
+            model.addTask(to: column(.doing, model))
+            if var draft = model.taskDraft {
+                model.taskDraft = nil
+                model.setProject(plain.id, of: &draft)
+                model.setProject(website.id, of: &draft)
+                let status = model.lanes(forProject: website.id).first { $0.id == draft.laneID }?.status
+                report("status survives a project without it", status == .doing, "\(String(describing: status))")
+                // A status picked by hand in the sheet still wins over the column's.
+                draft.laneID = model.lanes(forProject: website.id).first { $0.status == .done }?.id ?? ""
+                model.setProject(reading.id, of: &draft)
+                let picked = model.lanes(forProject: reading.id).first { $0.id == draft.laneID }?.status
+                report("a status picked in the sheet is kept", picked == .done, "\(String(describing: picked))")
+            }
+            _ = try? model.store.setProjectArchived(id: plain.id, archived: true)
+            model.reload()
+        } else {
+            report("no-progress setup", false)
+        }
+        await pause()
+
+        await show(model)
+        if let card = model.tasks.first(where: { $0.projectId == website.id }) {
+            var edited = card
+            edited.notes = "typed just before leaving"
+            model.destination = .project(reading.id)
+            // The panel saves as it goes away, after the page has already changed.
+            model.save(edited)
+            let saved = (try? model.store.tasks(projectId: website.id))?.first { $0.id == card.id }
+            report("text typed in the panel survives leaving", saved?.notes == "typed just before leaving",
+                   "\(String(describing: saved?.notes))")
+        }
+
+        await show(model)
+        model.beginNewTask()
+        if var draft = model.taskDraft {
+            draft.title = "Not finished"
+            draft.notes = "still thinking"
+            model.beginNewProject(returningTo: draft)
+            await pause(900)
+            NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: NSApp)
+            await pause()
+            // As after a relaunch: nothing in memory, only what was written down.
+            model.pendingTaskDraft = nil
+            model.cancelNewProject()
+            await pause(1200)
+            await show(model)
+            model.beginNewTask()
+            report("quitting on the New Project page keeps the text",
+                   model.taskDraft?.title == "Not finished" && model.taskDraft?.notes == "still thinking",
+                   "\(String(describing: model.taskDraft?.title))")
+            model.taskDraft = nil
+            await pause()
+            model.beginNewTask()
+            report("and only once", model.taskDraft?.title == "")
+            model.taskDraft = nil
+        }
+        await pause()
     }
 }
 #endif

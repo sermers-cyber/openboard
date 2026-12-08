@@ -46,6 +46,12 @@ extension AppModel {
         taskDraft = draft
     }
 
+    /// A work item waiting behind the New Project page lives only in memory: write its text down.
+    func keepPendingTask() {
+        guard let draft = pendingTaskDraft, !draft.title.isEmpty || !draft.notes.isEmpty else { return }
+        defaults.set([draft.title, draft.notes], forKey: SettingKey.unfinishedTask)
+    }
+
     /// All Tasks has no project of its own: the sheet starts on the one chosen there last, or none.
     private func beginNewTaskOnAllTasks(status: TaskStatus) {
         var draft = TaskDraft(projectID: "", laneID: "")
@@ -53,18 +59,27 @@ extension AppModel {
         if let last = defaults.string(forKey: SettingKey.allTasksProject), projects.contains(where: { $0.id == last }) {
             setProject(last, of: &draft)
         }
+        if let kept = defaults.stringArray(forKey: SettingKey.unfinishedTask), kept.count == 2 {
+            (draft.title, draft.notes) = (kept[0], kept[1])
+            defaults.removeObject(forKey: SettingKey.unfinishedTask)
+        }
         taskDraft = draft
     }
 
     /// Moves a draft to another project, keeping what was written and the status. Labels and module
     /// belong to a project, so they are cleared.
     func setProject(_ projectID: String, of draft: inout TaskDraft) {
-        let status = lanes(forProject: draft.projectID).first { $0.id == draft.laneID }?.status ?? draft.pickedStatus ?? .todo
+        // A lane picked by hand says the status; a stand-in doesn't.
+        let current = draft.laneID == draft.standInLaneID
+            ? nil : lanes(forProject: draft.projectID).first { $0.id == draft.laneID }?.status
+        let status = current ?? draft.pickedStatus ?? .todo
         let available = lanes(forProject: projectID)
-        let lane = available.first { $0.status == status } ?? available.first { $0.status == .todo } ?? available.first
+        let match = available.first { $0.status == status }
+        let lane = match ?? available.first { $0.status == .todo } ?? available.first
         draft.projectID = projectID
         draft.laneID = lane?.id ?? ""
-        draft.pickedStatus = lane?.status ?? status
+        draft.standInLaneID = match == nil ? lane?.id : nil
+        draft.pickedStatus = status
         draft.labelIDs = []
         draft.moduleID = nil
     }
@@ -204,12 +219,26 @@ extension AppModel {
     }
 
     func save(_ task: TaskItem) {
-        guard let index = tasks.firstIndex(where: { $0.id == task.id }),
-              tasks[index] != task,
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else {
+            saveTextOfHidden(task)
+            return
+        }
+        guard tasks[index] != task,
               !task.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let saved = attempt({ try store.updateTask(task: task) })
         else { return }
         replaceLocally(saved, at: index)
+    }
+
+    /// A task that left the page before its panel saved: only the typed text is taken from the panel.
+    private func saveTextOfHidden(_ task: TaskItem) {
+        guard var stored = tasks(forProject: task.projectId).first(where: { $0.id == task.id }),
+              stored.title != task.title || stored.notes != task.notes,
+              !task.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return }
+        stored.title = task.title
+        stored.notes = task.notes
+        attempt { try store.updateTask(task: stored) }
     }
 
     /// Marks a just-dropped task so its card skips the move animation while the board settles.

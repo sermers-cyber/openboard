@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 enum SettingKey {
+    /// Title and description of a work item left on the New Project page when the app quit.
+    static let unfinishedTask = "unfinishedTask"
     /// The project last chosen for a work item added on All Tasks.
     static let allTasksProject = "allTasksProject"
     static let appearance = "appearance"
