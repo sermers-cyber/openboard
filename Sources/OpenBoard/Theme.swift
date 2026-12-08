@@ -95,32 +95,11 @@ struct ProjectTile: View {
 extension TaskKind {
     static let all: [TaskKind] = [.task, .feature, .improvement, .bug]
 
-    var title: String {
-        switch self {
-        case .task: "Task"
-        case .feature: "Feature"
-        case .improvement: "Improvement"
-        case .bug: "Bug"
-        }
-    }
+    var title: String { KindStyles.shared.style(self).title }
 
-    var symbol: String {
-        switch self {
-        case .task: "checkmark.square"
-        case .feature: "sparkles"
-        case .improvement: "arrow.up.forward.square"
-        case .bug: "ant"
-        }
-    }
+    var symbol: String { KindStyles.shared.style(self).symbol }
 
-    var color: Color {
-        switch self {
-        case .task: .blue
-        case .feature: .indigo
-        case .improvement: .green
-        case .bug: .red
-        }
-    }
+    var color: Color { KindStyles.shared.style(self).color.color }
 }
 
 /// The small tinted tile in front of a task id that shows the work item type.

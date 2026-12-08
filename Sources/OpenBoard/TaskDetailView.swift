@@ -403,7 +403,8 @@ private struct ChangeRow: View {
     }
 
     private func value(_ text: String, isOld: Bool) -> some View {
-        Text(text.isEmpty ? "None" : text)
+        // History keeps the original word for a type; show the person's own name for it.
+        Text(text.isEmpty ? "None" : change.field == "type" ? KindStyles.shared.history(text) : text)
             .lineLimit(change.field == "notes" ? 4 : 2)
             .foregroundStyle(isOld ? .secondary : .primary)
             .strikethrough(isOld && !text.isEmpty, color: .secondary)

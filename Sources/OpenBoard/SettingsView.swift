@@ -1,8 +1,9 @@
 import AppKit
+import OpenBoardCore
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable {
-    case general, appearance, sidebar, board, data, icon
+    case general, appearance, sidebar, board, types, data, icon
 }
 
 struct SettingsView: View {
@@ -23,6 +24,9 @@ struct SettingsView: View {
             BoardSettings()
                 .tabItem { Label("Board", systemImage: "rectangle.split.3x1") }
                 .tag(SettingsTab.board)
+            TypeSettings()
+                .tabItem { Label("Types", systemImage: "square.grid.2x2") }
+                .tag(SettingsTab.types)
             DataSettings(model: model)
                 .tabItem { Label("Data", systemImage: "externaldrive") }
                 .tag(SettingsTab.data)
@@ -319,6 +323,59 @@ private struct BoardSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Own names, icons, and colors for the four task types.
+private struct TypeSettings: View {
+    private let styles = KindStyles.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(TaskKind.all, id: \.self) { row($0) }
+                HStack {
+                    Spacer()
+                    Button("Restore Defaults") { styles.reset() }
+                        .disabled(!styles.isCustomized)
+                }
+            } header: {
+                Text("Task types")
+            } footer: {
+                Text("Your tasks keep their type; only how it looks changes. Leave a name empty for the original one. Exports and the openboard command keep the original words.")
+                    .font(.caption)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func row(_ kind: TaskKind) -> some View {
+        let original = KindStyle.original(of: kind).title
+        return HStack(spacing: 10) {
+            KindIcon(kind: kind, size: 22)
+            TextField(original, text: Binding(get: { styles.typedName(of: kind) }, set: { styles.setName($0, of: kind) }),
+                      prompt: Text(original))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Name of \(original)")
+            Picker("Icon of \(original)", selection: Binding(get: { kind.symbol }, set: { styles.setSymbol($0, of: kind) })) {
+                ForEach(KindStyle.symbols, id: \.self) { Image(systemName: $0).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .frame(width: 70, alignment: .trailing)
+            Picker("Color of \(original)",
+                   selection: Binding(get: { styles.style(kind).color }, set: { styles.setColor($0, of: kind) })) {
+                ForEach(KindColor.allCases) { Text($0.title).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            // As wide as the widest color name, so the four rows line up.
+            .frame(width: 100, alignment: .trailing)
+        }
     }
 }
 

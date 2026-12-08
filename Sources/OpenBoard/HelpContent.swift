@@ -47,7 +47,7 @@ enum HelpContent {
         ),
         HelpSection(
             id: "tasks", title: "Задачи", symbol: "checkmark.square",
-            summary: "У каждой задачи есть номер вида WEB-12, тип (Task, Feature, Improvement, Bug), приоритет, срок, заметки и история изменений.",
+            summary: "У каждой задачи есть номер вида WEB-12, тип (Task, Feature, Improvement, Bug; свои названия, значки и цвета — Settings › Types), приоритет, срок, заметки и история изменений.",
             steps: [
                 "Быстро добавить: New task или «+» в колонке, впишите название. Enter или клик мимо сохраняет задачу, Esc отменяет.",
                 "Добавить со всеми полями: ⌘N.",
