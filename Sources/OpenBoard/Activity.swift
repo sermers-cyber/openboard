@@ -29,6 +29,11 @@ enum Activity {
         return Array(repeating: nil, count: before) + days
     }
 
+    /// How many months of `monthWidth` go side by side in `width`: at least one, at most four.
+    static func monthsThatFit(_ width: Double, monthWidth: Double, spacing: Double) -> Int {
+        max(1, min(4, Int((width + spacing) / (monthWidth + spacing))))
+    }
+
     /// Days in a row with something finished, up to now and the longest ever. A weekend with nothing
     /// done neither counts nor breaks a run, and today does not break one while it lasts.
     static func streaks(_ active: Set<Date>, now: Date = .now, calendar: Calendar = .current) -> (current: Int, best: Int) {

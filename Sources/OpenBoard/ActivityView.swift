@@ -1,21 +1,25 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Home's calendar of finished work: two months of days side by side, brighter the more was done, with a
-/// day's tasks on a click, earlier months a step away, and how many days in a row something got finished.
+/// Home's calendar of finished work: one to four months of days side by side, as many as the window has
+/// room for, brighter the more was done, with a day's tasks on a click, earlier months a step away, and
+/// how many days in a row something got finished.
 struct ActivityCard: View {
     let model: AppModel
-    /// How many months the pair is stepped back from now. Counted from today, not kept as a date, so
+    /// How many months the row is stepped back from now. Counted from today, not kept as a date, so
     /// the current month moves on by itself.
     @ViewState private var stepsBack = 0
     @ViewState private var today = Date.now
     @ViewState private var openDay: Date?
+    /// Months that fit side by side.
+    @ViewState private var shown = 1
     @AppStorage(SettingKey.activityPalette) private var palette: ActivityPalette = .blueYellow
     @AppStorage(SettingKey.activityLowColor) private var low = ActivityPalette.defaultLow
     @AppStorage(SettingKey.activityHighColor) private var high = ActivityPalette.defaultHigh
 
-    private static let cell: CGFloat = 40
-    private static let gap: CGFloat = 6
+    private static let cell: CGFloat = 28
+    private static let gap: CGFloat = 3
+    private static let monthSpacing: CGFloat = 20
     private static let monthWidth = cell * 7 + gap * 6
     private var calendar: Calendar { .current }
 
@@ -24,21 +28,19 @@ struct ActivityCard: View {
         let streaks = Activity.streaks(Set(days.keys))
         let colors = ActivityPalette.colors(palette, low: low, high: high)
         let month = calendar.date(byAdding: .month, value: -stepsBack, to: today) ?? today
-        let earlier = calendar.date(byAdding: .month, value: -1, to: month) ?? month
+        // The latest on the right.
+        let months = (0..<shown).reversed().compactMap { calendar.date(byAdding: .month, value: -$0, to: month) }
         Card(title: "Completed", symbol: "square.grid.3x3.fill") {
             VStack(alignment: .leading, spacing: 12) {
                 header(streaks)
-                // One above the other in a window too narrow for both.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 36) {
-                        monthView(earlier, days: days, colors: colors)
-                        monthView(month, days: days, colors: colors)
-                    }
-                    VStack(alignment: .leading, spacing: 18) {
-                        monthView(earlier, days: days, colors: colors)
-                        monthView(month, days: days, colors: colors)
-                    }
+                HStack(alignment: .top, spacing: Self.monthSpacing) {
+                    ForEach(months, id: \.self) { monthView($0, days: days, colors: colors) }
                 }
+                // Takes the card's width, whatever is in it, so that the count can go down as well as up.
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: Int.self) {
+                    Activity.monthsThatFit($0.size.width, monthWidth: Self.monthWidth, spacing: Self.monthSpacing)
+                } action: { shown = $0 }
                 legend(colors)
             }
         }
@@ -74,11 +76,13 @@ struct ActivityCard: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(month.formatted(.dateTime.month(.wide).year()))
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
                 Text(counted(UInt32(total), "task"))
-                    .font(.system(size: 12).monospacedDigit())
+                    .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.cell), spacing: Self.gap), count: 7),
                       alignment: .leading, spacing: Self.gap) {
@@ -102,12 +106,12 @@ struct ActivityCard: View {
     private func cell(_ day: Date, tasks: [TaskItem], colors: [String]) -> some View {
         let level = Activity.level(tasks.count)
         let isFuture = day > .now
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return Button {
             openDay = day
         } label: {
             Text("\(calendar.component(.day, from: day))")
-                .font(.system(size: 12, weight: level > 0 ? .semibold : .regular).monospacedDigit())
+                .font(.system(size: 11, weight: level > 0 ? .semibold : .regular).monospacedDigit())
                 .foregroundStyle(level > 0 ? AnyShapeStyle(text(on: colors[level - 1])) : AnyShapeStyle(.secondary))
                 .frame(width: Self.cell, height: Self.cell)
                 .background {

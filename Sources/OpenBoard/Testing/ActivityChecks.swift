@@ -85,6 +85,11 @@ enum ActivityChecks {
         let february = Activity.grid(month: calendar.date(from: DateComponents(year: 2027, month: 2, day: 5))!, calendar: calendar)
         report("a month starting on Monday has no gap", february.count == 28 && february[0] != nil, "\(february.count)")
 
+        let fit = [0, 214, 447, 448, 682, 915, 916, 2000].map {
+            Activity.monthsThatFit($0, monthWidth: 214, spacing: 20)
+        }
+        report("one to four months by width", fit == [1, 1, 1, 2, 3, 3, 4, 4], "\(fit)")
+
         // 4 Dec 2026 is a Friday, 5–6 the weekend, 7 Monday, 8 Tuesday.
         func streaks(_ active: [Date], now: Date) -> String {
             let result = Activity.streaks(Set(active), now: now, calendar: calendar)
