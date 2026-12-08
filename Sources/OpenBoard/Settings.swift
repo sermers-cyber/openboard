@@ -38,6 +38,9 @@ enum SettingKey {
     static let pageCornerRadius = "pageCornerRadius"
     static let pageFrameInFullScreen = "pageFrameInFullScreen"
     static let laneWidths = "laneWidths"
+    static let activityPalette = "activityPalette"
+    static let activityLowColor = "activityLowColor"
+    static let activityHighColor = "activityHighColor"
 
     static func registerDefaults(in defaults: UserDefaults) {
         defaults.register(defaults: [
@@ -69,6 +72,9 @@ enum SettingKey {
             pageFrameWidth: PageFrame.defaultWidth,
             pageCornerRadius: PageFrame.defaultCornerRadius,
             pageFrameInFullScreen: FullScreenFrame.keep.rawValue,
+            activityPalette: ActivityPalette.blueYellow.rawValue,
+            activityLowColor: ActivityPalette.defaultLow,
+            activityHighColor: ActivityPalette.defaultHigh,
         ])
     }
 }

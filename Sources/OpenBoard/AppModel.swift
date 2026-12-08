@@ -104,6 +104,9 @@ final class AppModel {
     /// Sidebar pins of every active project.
     private(set) var pinsByProject: [String: [Pin]] = [:]
 
+    /// Finished work of every active project, archived tasks included; loaded while Home shows.
+    private(set) var finished: [TaskItem] = []
+
     /// What the Completed page shows. Kept while you look elsewhere.
     var completedFilter = CompletedFilter()
 
@@ -339,6 +342,14 @@ final class AppModel {
         destination == .completed
     }
 
+    /// One task of a day on Home's calendar: Completed, on that day, with the task's panel open.
+    func openCompleted(day: Date, task: String) {
+        completedFilter.span = .day
+        completedFilter.day = day
+        openCompleted()
+        selectedTaskID = task
+    }
+
     /// A page over every project, with each one's lanes, labels, and modules loaded.
     private var showsEveryProject: Bool {
         isAllTasks || isCompleted
@@ -510,6 +521,8 @@ final class AppModel {
             labels = []
             modules = []
             tasks = projects.flatMap { project in attempt { try store.tasks(projectId: project.id) } ?? [] }
+            let archived = projects.flatMap { project in attempt { try store.archivedTasks(projectId: project.id) } ?? [] }
+            finished = (tasks + archived).filter { $0.status == .done }
         }
         labelFilter = labelFilter.filter { id in labels.contains { $0.id == id } }
         if let moduleFilter, !modules.contains(where: { $0.id == moduleFilter }) { self.moduleFilter = nil }

@@ -67,6 +67,7 @@ struct HomeView: View {
                             }
                         }
                     }
+                    ActivityCard(model: model)
                 }
                 .padding(28)
                 .frame(maxWidth: 1100, alignment: .leading)

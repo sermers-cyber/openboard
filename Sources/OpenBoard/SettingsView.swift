@@ -122,6 +122,7 @@ private struct AppearanceSettings: View {
             }
             .pickerStyle(.segmented)
             PageFrameSection()
+            ActivityColorsSection()
         }
         .formStyle(.grouped)
     }
@@ -172,6 +173,38 @@ private struct PageFrameSection: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// The colors of Home's calendar of finished work.
+private struct ActivityColorsSection: View {
+    @AppStorage(SettingKey.activityPalette) private var palette: ActivityPalette = .blueYellow
+    @AppStorage(SettingKey.activityLowColor) private var low = ActivityPalette.defaultLow
+    @AppStorage(SettingKey.activityHighColor) private var high = ActivityPalette.defaultHigh
+
+    var body: some View {
+        Section("Home calendar") {
+            Picker("Colors", selection: $palette) {
+                ForEach(ActivityPalette.allCases) { Text($0.title).tag($0) }
+            }
+            if palette == .custom {
+                ColorPicker("A little done", selection: color($low), supportsOpacity: false)
+                ColorPicker("A lot done", selection: color($high), supportsOpacity: false)
+            }
+            LabeledContent("Preview") {
+                HStack(spacing: 4) {
+                    ForEach(Array(ActivityPalette.colors(palette, low: low, high: high).enumerated()), id: \.offset) { _, hex in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(HSB(hex: hex)?.color ?? .clear)
+                            .frame(width: 18, height: 18)
+                    }
+                }
+            }
+        }
+    }
+
+    private func color(_ hex: Binding<String>) -> Binding<Color> {
+        Binding(get: { HSB(hex: hex.wrappedValue)?.color ?? .blue }, set: { hex.wrappedValue = HSB($0).hex })
     }
 }
 

@@ -15,6 +15,7 @@ enum ImprovementChecks {
         await FocusChecks.run(model: model, window: window)
         await WheelChecks.run(model: model)
         await CompletedChecks.run(model: model)
+        await ActivityChecks.run(model: model)
     }
 
     // MARK: - Helpers

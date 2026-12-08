@@ -49,6 +49,10 @@ struct SidebarView: View {
             VStack(spacing: 4) {
                 SearchButton { model.isSearching = true }
                     .focusEffectDisabled()
+                SidebarRow(title: "Home", symbol: "house", isSelected: model.destination == .home) {
+                    model.destination = .home
+                }
+                .help("Every project at a glance (⌘0)")
                 SidebarRow(title: "All Tasks", symbol: AllTasksView.symbol, isSelected: model.isAllTasks) {
                     model.destination = .allTasks
                 }

@@ -122,7 +122,7 @@ enum AllTasksChecks {
         model.destination = .project(website.id)
         await pause()
         // The row under Search in the sidebar.
-        await ImprovementChecks.click(NSPoint(x: 80, y: window.frame.height - 112), in: window)
+        await ImprovementChecks.click(NSPoint(x: 80, y: window.frame.height - 144), in: window)
         report("sidebar row", model.destination == .allTasks, "\(String(describing: model.destination))")
 
         if let current = model.spaceID {
