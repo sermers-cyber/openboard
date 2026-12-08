@@ -147,6 +147,8 @@ struct NewTaskSheet: View {
                     set: { if $0 && draft.projectID != project.id { model.setProject(project.id, of: &draft) } }
                 ))
             }
+            Divider()
+            Button("New Project…") { model.beginNewProject(returningTo: draft) }
         } label: {
             HStack(spacing: 6) {
                 if let chosen {

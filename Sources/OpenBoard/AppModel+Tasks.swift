@@ -22,6 +22,11 @@ extension AppModel {
     /// Opens the "New work item" sheet for `lane`, or the first To Do lane of the project on screen
     /// (from Home, the one whose page the sidebar shows).
     func beginNewTask(in lane: Lane? = nil) {
+        // A work item waiting behind the New Project page comes first: starting over would lose it.
+        if pendingTaskDraft != nil {
+            cancelNewProject()
+            return
+        }
         if isAllTasks, lane.map(AllTasks.isColumn) ?? true, !projects.isEmpty {
             beginNewTaskOnAllTasks(status: lane?.status ?? .todo)
             return

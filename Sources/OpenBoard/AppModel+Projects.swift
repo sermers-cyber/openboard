@@ -19,6 +19,28 @@ extension AppModel {
         pager.show(SpacePager.draftID, model: self)
     }
 
+    /// New Project from the work item sheet on All Tasks, keeping what was written there.
+    func beginNewProject(returningTo draft: TaskDraft) {
+        pendingTaskDraft = draft
+        taskDraft = nil
+        beginNewProject()
+    }
+
+    /// Back to All Tasks and the sheet that was left, on `projectID` if one was just created.
+    private func resumeNewTask(in projectID: String? = nil) -> Bool {
+        guard var draft = pendingTaskDraft else { return false }
+        pendingTaskDraft = nil
+        destination = .allTasks
+        if let projectID {
+            setProject(projectID, of: &draft)
+        } else if !projects.contains(where: { $0.id == draft.projectID }) {
+            draft.projectID = ""
+            draft.laneID = ""
+        }
+        taskDraft = draft
+        return true
+    }
+
     private func startProjectDraft() {
         projectDraft = Project(
             id: SpacePager.draftID, name: "", notes: "", archived: false, sortOrder: 0, createdAt: 0,
@@ -38,6 +60,7 @@ extension AppModel {
         if projectDraft != nil {
             projectDraft = nil
             if themeEditorProjectID == SpacePager.draftID { themeEditorProjectID = nil }
+            if resumeNewTask() { return }
         }
         if destination != .project(id) { destination = .project(id) }
     }
@@ -61,6 +84,7 @@ extension AppModel {
         pager.finishPending(model: self)
         projectDraft = nil
         reload()
+        if resumeNewTask(in: project.id) { return }
         destination = .project(project.id)
         projectTab = .overview
     }
@@ -73,6 +97,7 @@ extension AppModel {
             pager.show(back, model: self)
         } else {
             projectDraft = nil
+            _ = resumeNewTask()
         }
     }
 

@@ -12,6 +12,7 @@ enum AllTasksChecks {
         checkSlots()
         await checkMoves(model: model, window: window, output: output)
         await checkCreating(model: model, window: window, output: output)
+        await checkNewProject(model: model, window: window)
     }
 
     private static func report(_ name: String, _ passed: Bool, _ seen: @autoclosure () -> String = "") {
@@ -361,6 +362,66 @@ enum AllTasksChecks {
                model.taskDraft?.projectID == website.id && model.taskDraft?.pickedStatus == nil)
         model.taskDraft = nil
         await pause()
+    }
+
+    // MARK: - A new project from the sheet
+
+    private static func checkNewProject(model: AppModel, window: NSWindow) async {
+        let website = model.projects[0]
+        /// Opens the sheet on All Tasks and leaves for the New Project page with something typed.
+        func leave() async {
+            model.taskDraft = nil
+            await show(model)
+            model.beginNewTask()
+            guard var draft = model.taskDraft else { return report("new project setup", false) }
+            draft.title = "Needs a home"
+            draft.notes = "typed before"
+            model.setProject(website.id, of: &draft)
+            await pause(900)
+            model.beginNewProject(returningTo: draft)
+            await pause(1200)
+        }
+        func back(_ name: String, project: String?) {
+            let draft = model.taskDraft
+            report(name, model.destination == .allTasks && draft?.title == "Needs a home" && draft?.notes == "typed before"
+                   && draft?.projectID == project && window.attachedSheet != nil && model.projectDraft == nil,
+                   "\(String(describing: model.destination)) \(String(describing: draft?.title)) sheet \(window.attachedSheet != nil)")
+        }
+
+        await leave()
+        report("New Project closes the sheet and opens the page", model.taskDraft == nil && model.projectDraft != nil)
+        model.projectDraft?.name = "Brand New"
+        model.createDraftProject()
+        await pause(1500)
+        let new = model.projects.first { $0.name == "Brand New" }
+        back("Create returns with the new project chosen", project: new?.id)
+        report("and the task can be saved", model.taskDraft?.canCreate == true)
+
+        await leave()
+        model.cancelNewProject()
+        await pause(1500)
+        back("Cancel returns with the old choice", project: website.id)
+
+        await leave()
+        model.pager.show(model.projects[1].id, model: model)
+        await pause(1500)
+        back("another project's dot returns too", project: website.id)
+
+        await leave()
+        model.beginNewTask()
+        await pause(1500)
+        back("⌘N returns the typed task", project: website.id)
+
+        model.taskDraft = nil
+        await pause()
+        model.beginNewProject()
+        await pause(1200)
+        model.cancelNewProject()
+        await pause(1500)
+        report("a plain new project brings no sheet", model.taskDraft == nil)
+
+        if let new { _ = try? model.store.setProjectArchived(id: new.id, archived: true) }
+        model.reload()
     }
 }
 #endif

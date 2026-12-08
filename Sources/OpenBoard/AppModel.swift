@@ -205,6 +205,8 @@ final class AppModel {
     }
     /// The project being set up on the sidebar's New Project page. Saved only by Create.
     var projectDraft: Project?
+    /// A work item left for the New Project page; it comes back when that page closes, however it does.
+    @ObservationIgnored var pendingTaskDraft: TaskDraft?
     /// Whether the key on the New Project page was typed rather than suggested from the name.
     var draftKeyEdited = false
     /// The project whose theme editor is open beside the sidebar.
