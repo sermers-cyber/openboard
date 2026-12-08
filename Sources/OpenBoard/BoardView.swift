@@ -91,6 +91,8 @@ private struct LaneColumn: View {
     @Namespace private var placeholderSpace
     @Environment(\.laneWidth) private var laneWidth
 
+    private static let fieldID = "new-task"
+
     /// Where the dragged card would land, counted among the lane's other cards. `nil` when no drag is over this lane.
     private var dropSlot: Int? {
         guard let target = model.dragging?.target, target.laneID == lane.id else { return nil }
@@ -122,17 +124,25 @@ private struct LaneColumn: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-            ScrollView(.vertical) {
-                content
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Board.space)) } action: {
-                        drag.geometry.report(lane: lane.id, content: $0, by: reporter)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.bottom, 4)
-                    .frame(minHeight: viewportHeight, alignment: .top)
+            // A field out of view is never built (the stack is lazy), so it would not take the keyboard:
+            // the lane scrolls to it.
+            ScrollViewReader { scroller in
+                ScrollView(.vertical) {
+                    content
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Board.space)) } action: {
+                            drag.geometry.report(lane: lane.id, content: $0, by: reporter)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 4)
+                        .frame(minHeight: viewportHeight, alignment: .top)
+                }
+                .scrollIndicators(.never)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+                .onChange(of: isAdding) {
+                    guard isAdding else { return }
+                    scroller.scrollTo(Self.fieldID, anchor: newTaskPosition == .top ? .top : .bottom)
+                }
             }
-            .scrollIndicators(.never)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         }
         .frame(width: laneWidth)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -154,7 +164,7 @@ private struct LaneColumn: View {
         // at once. (Drag math uses a card's measured height, or a typical one for cards not built.)
         LazyVStack(spacing: 0) {
             if isAdding && newTaskPosition == .top {
-                spaced(NewTaskField(model: model, lane: lane))
+                spaced(NewTaskField(model: model, lane: lane)).id(Self.fieldID)
             }
             ForEach(tasks, id: \.id) { task in
                 if let dropSlot, others.firstIndex(where: { $0.id == task.id }) == dropSlot {
@@ -168,7 +178,7 @@ private struct LaneColumn: View {
                 spaced(placeholder)
             }
             if isAdding && newTaskPosition == .bottom {
-                spaced(NewTaskField(model: model, lane: lane))
+                spaced(NewTaskField(model: model, lane: lane)).id(Self.fieldID)
             }
             if tasks.isEmpty && !isAdding && dropSlot == nil {
                 spaced(emptyHint)
