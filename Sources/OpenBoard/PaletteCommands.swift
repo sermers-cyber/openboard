@@ -28,6 +28,8 @@ struct PaletteCommand: Identifiable {
             PaletteCommand(id: "home", title: "Go to Home", symbol: "house", shortcut: "⌘0") { $0.destination = .home },
             PaletteCommand(id: "all-tasks", title: "Go to All Tasks", symbol: AllTasksView.symbol, shortcut: "⇧⌘A",
                            keywords: "board every project everything") { $0.destination = .allTasks },
+            PaletteCommand(id: "completed", title: "Go to Completed", symbol: CompletedView.symbol,
+                           keywords: "done finished history dates") { $0.openCompleted() },
             PaletteCommand(id: "all-projects", title: "All Projects…", symbol: "list.bullet", shortcut: "⌘P",
                            keywords: "list switch go projects") { $0.showProjectList() },
             PaletteCommand(id: "manage", title: "Manage Projects…", symbol: "folder.badge.gearshape", shortcut: "⌥⌘P",

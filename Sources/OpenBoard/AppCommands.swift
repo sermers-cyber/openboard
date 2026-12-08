@@ -95,6 +95,8 @@ struct AppCommands: Commands {
             Button("All Tasks") { model?.destination = .allTasks }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
                 .disabled(model == nil)
+            Button("Completed") { model?.openCompleted() }
+                .disabled(model == nil)
             ForEach(Array(ProjectTab.allCases.enumerated()), id: \.element) { index, tab in
                 Button(tab.title) { model?.projectTab = tab }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))

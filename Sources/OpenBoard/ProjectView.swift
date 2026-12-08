@@ -72,6 +72,7 @@ private struct TabActions: View {
                 }
                 .glassMenu()
                 .help("Layout")
+                CompletedButton(model: model, projectID: project.id)
                 FilterMenu(model: model)
                 DisplayMenu()
                 Button("Add work item") { model.beginNewTask() }

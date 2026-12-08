@@ -5,6 +5,7 @@ import SwiftUI
 enum Destination: Hashable {
     case home
     case allTasks
+    case completed
     case project(String)
 }
 
@@ -102,6 +103,9 @@ final class AppModel {
     private(set) var modulesByProject: [String: [Module]] = [:]
     /// Sidebar pins of every active project.
     private(set) var pinsByProject: [String: [Pin]] = [:]
+
+    /// What the Completed page shows. Kept while you look elsewhere.
+    var completedFilter = CompletedFilter()
 
     var destination: Destination? = .home {
         didSet {
@@ -318,7 +322,7 @@ final class AppModel {
 
     /// The task panel shows beside the page while a work item is selected on the Board tab.
     var showsInspector: Bool {
-        if isAllTasks { return selectedTask != nil }
+        if isAllTasks || isCompleted { return selectedTask != nil }
         guard case .project = destination else { return false }
         return projectTab == .workItems && selectedTask != nil
     }
@@ -329,6 +333,21 @@ final class AppModel {
 
     var isAllTasks: Bool {
         destination == .allTasks
+    }
+
+    var isCompleted: Bool {
+        destination == .completed
+    }
+
+    /// A page over every project, with each one's lanes, labels, and modules loaded.
+    private var showsEveryProject: Bool {
+        isAllTasks || isCompleted
+    }
+
+    /// The Completed page, on one project's work or on all of it.
+    func openCompleted(project: String? = nil) {
+        completedFilter.projectID = project
+        destination = .completed
     }
 
     /// What a card on All Tasks says about where it lives: its project, and its lane's name when that
@@ -380,14 +399,14 @@ final class AppModel {
     func lanes(forProject projectID: String) -> [Lane] {
         if projectID.isEmpty { return [] }
         if projectID == selectedProject?.id { return lanes }
-        if isAllTasks, let loaded = lanesByProject[projectID] { return loaded }
+        if showsEveryProject, let loaded = lanesByProject[projectID] { return loaded }
         return attempt { try store.lanes(projectId: projectID) } ?? []
     }
 
     func labels(forProject projectID: String) -> [TaskLabel] {
         if projectID.isEmpty { return [] }
         if projectID == selectedProject?.id { return labels }
-        if isAllTasks, let loaded = labelsByProject[projectID] { return loaded }
+        if showsEveryProject, let loaded = labelsByProject[projectID] { return loaded }
         return attempt { try store.labels(projectId: projectID) } ?? []
     }
 
@@ -429,7 +448,7 @@ final class AppModel {
     func modules(forProject projectID: String) -> [Module] {
         if projectID.isEmpty { return [] }
         if projectID == selectedProject?.id { return modules }
-        if isAllTasks, let loaded = modulesByProject[projectID] { return loaded }
+        if showsEveryProject, let loaded = modulesByProject[projectID] { return loaded }
         return attempt { try store.modules(projectId: projectID) } ?? []
     }
 
@@ -475,6 +494,17 @@ final class AppModel {
             modulesByProject = loaded { try store.modules(projectId: $0) }
             let all = projects.flatMap { project in attempt { try store.tasks(projectId: project.id) } ?? [] }
             tasks = AllTasks.ordered(all, projects: projects, lanes: lanesByProject)
+        case .completed:
+            lanes = []
+            labels = []
+            modules = []
+            lanesByProject = loaded { try store.lanes(projectId: $0) }
+            labelsByProject = loaded { try store.labels(projectId: $0) }
+            modulesByProject = loaded { try store.modules(projectId: $0) }
+            // Archived work was still done, so it is listed too.
+            tasks = projects.flatMap { project in
+                attempt { try store.tasks(projectId: project.id) + store.archivedTasks(projectId: project.id) } ?? []
+            }
         case .home, nil:
             lanes = []
             labels = []

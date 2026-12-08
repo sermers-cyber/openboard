@@ -53,6 +53,10 @@ struct SidebarView: View {
                     model.destination = .allTasks
                 }
                 .help("Every project on one board (⇧⌘A)")
+                SidebarRow(title: "Completed", symbol: CompletedView.symbol, isSelected: model.isCompleted) {
+                    model.openCompleted()
+                }
+                .help("Finished work by date")
             }
             .padding(.horizontal, -6)
         }
