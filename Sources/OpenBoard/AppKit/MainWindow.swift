@@ -14,9 +14,11 @@ struct WindowControls: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {
         let hidden = isHidden
         DispatchQueue.main.async {
+            guard let window = view.window, window.standardWindowButton(.closeButton)?.isHidden != hidden else { return }
             for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                view.window?.standardWindowButton(kind)?.isHidden = hidden
+                window.standardWindowButton(kind)?.isHidden = hidden
             }
+            NotificationCenter.default.post(name: TrafficLights.visibilityChanged, object: window)
         }
     }
 }
@@ -56,6 +58,9 @@ final class TrafficLights {
     /// From one button's center to the next.
     static let spacing = 22.0
 
+    /// The buttons were just hidden or shown with the sidebar.
+    static let visibilityChanged = Notification.Name("TrafficLightsVisibilityChanged")
+
     private weak var window: NSWindow?
     // Read in deinit to remove them; only touched on the main thread.
     nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
@@ -83,6 +88,12 @@ final class TrafficLights {
                 MainActor.assumeIsolated { self?.place() }
             })
         }
+        // Hiding and showing with the sidebar can leave a button where AppKit's own layout puts it, with
+        // no frame change heard: place them again now and once the sidebar has finished sliding.
+        observers.append(center.addObserver(forName: Self.visibilityChanged, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.place() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { MainActor.assumeIsolated { self?.place() } }
+        })
         appearance = window.observe(\.effectiveAppearance) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.place() } }
         }

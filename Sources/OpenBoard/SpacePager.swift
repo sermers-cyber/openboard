@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Slides the sidebar from one project's page to the next, like Arc's Spaces: a two-finger swipe in the
-/// sidebar drags the pages and the theme colors under the fingers, and a click on a project icon plays
-/// the same slide. The model's current project is the page at `offset`; the neighbor page sits one
+/// sidebar drags the pages and the theme colors under the fingers, and a click on a project icon (or
+/// Shift and a mouse wheel over the sidebar) plays the same slide. The model's current project is the page at `offset`; the neighbor page sits one
 /// sidebar width to its left or right.
 ///
 /// The content area switches projects near the end of a slide, when the page has only a few points left
@@ -63,6 +63,8 @@ final class SpacePager {
     @ObservationIgnored private var velocity: CGFloat = 0
     @ObservationIgnored private var swallowsMomentum = false
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var lastWheel: TimeInterval = 0
+    @ObservationIgnored private var lastWheelStep: TimeInterval = 0
     /// The project a running slide will switch to when it comes to rest.
     @ObservationIgnored private var pendingTarget: String?
 
@@ -118,6 +120,8 @@ final class SpacePager {
     /// scroll view under the pointer doesn't scroll too. `inside` says whether the pointer is over the
     /// sidebar; only gestures that start there count.
     func handle(_ event: NSEvent, inside: Bool, model: AppModel) -> Bool {
+        // A trackpad's events carry a gesture phase; a mouse wheel's don't.
+        if event.phase.isEmpty && event.momentumPhase.isEmpty { return wheel(event, inside: inside, model: model) }
         guard event.hasPreciseScrollingDeltas else { return false }
         if !event.momentumPhase.isEmpty {
             let swallows = swallowsMomentum
@@ -165,6 +169,25 @@ final class SpacePager {
             return true
         }
         return false
+    }
+
+    // MARK: Mouse wheel
+
+    /// Shift and the wheel over the sidebar: down shows the next project, up the one before. With smooth
+    /// scrolling one notch arrives as a burst of small events, which counts once.
+    private func wheel(_ event: NSEvent, inside: Bool, model: AppModel) -> Bool {
+        guard inside, event.modifierFlags.contains(.shift) else { return false }
+        // macOS turns a wheel sideways while Shift is down; some mouse drivers don't.
+        let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
+        guard delta != 0 else { return false }
+        let quiet = event.timestamp - lastWheel
+        lastWheel = event.timestamp
+        let isNewStep = event.hasPreciseScrollingDeltas ? quiet > 0.2 : event.timestamp - lastWheelStep > 0.15
+        if isNewStep {
+            lastWheelStep = event.timestamp
+            showAdjacent(delta < 0 ? 1 : -1, model: model)
+        }
+        return true
     }
 
     /// Lands a slide still under way, so a new swipe starts from a page at rest.

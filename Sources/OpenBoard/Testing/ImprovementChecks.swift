@@ -13,6 +13,7 @@ enum ImprovementChecks {
         await checkSettingsButton(model: model, window: window, output: output)
         await AllTasksChecks.run(model: model, window: window, output: output)
         await FocusChecks.run(model: model, window: window)
+        await WheelChecks.run(model: model)
     }
 
     // MARK: - Helpers
