@@ -5,8 +5,10 @@ import SwiftUI
 /// day's tasks on a click, earlier months a step away, and how many days in a row something got finished.
 struct ActivityCard: View {
     let model: AppModel
-    /// The later of the two months.
-    @ViewState private var month = Date.now
+    /// How many months the pair is stepped back from now. Counted from today, not kept as a date, so
+    /// the current month moves on by itself.
+    @ViewState private var stepsBack = 0
+    @ViewState private var today = Date.now
     @ViewState private var openDay: Date?
     @AppStorage(SettingKey.activityPalette) private var palette: ActivityPalette = .blueYellow
     @AppStorage(SettingKey.activityLowColor) private var low = ActivityPalette.defaultLow
@@ -21,6 +23,7 @@ struct ActivityCard: View {
         let days = Activity.days(model.finished)
         let streaks = Activity.streaks(Set(days.keys))
         let colors = ActivityPalette.colors(palette, low: low, high: high)
+        let month = calendar.date(byAdding: .month, value: -stepsBack, to: today) ?? today
         let earlier = calendar.date(byAdding: .month, value: -1, to: month) ?? month
         Card(title: "Completed", symbol: "square.grid.3x3.fill") {
             VStack(alignment: .leading, spacing: 12) {
@@ -39,6 +42,10 @@ struct ActivityCard: View {
                 legend(colors)
             }
         }
+        // Left open over midnight: today, and maybe the month, have changed.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            today = .now
+        }
     }
 
     private func header(_ streaks: (current: Int, best: Int)) -> some View {
@@ -49,7 +56,7 @@ struct ActivityCard: View {
                 .accessibilityLabel("Previous month")
             Button { step(1) } label: { Image(systemName: "chevron.right") }
                 .glassButton(circle: true)
-                .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
+                .disabled(stepsBack == 0)
                 .help("Later months")
                 .accessibilityLabel("Next month")
             Spacer()
@@ -155,7 +162,7 @@ struct ActivityCard: View {
 
     private func step(_ months: Int) {
         openDay = nil
-        month = calendar.date(byAdding: .month, value: months, to: month) ?? month
+        stepsBack = max(0, stepsBack - months)
     }
 }
 
