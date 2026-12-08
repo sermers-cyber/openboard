@@ -214,31 +214,32 @@ struct NewTaskField: View {
     let model: AppModel
     let lane: Lane
     var cardStyle = true
-    @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField("Task title", text: title)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13, weight: .medium))
-            .focused($isFocused)
-            .onSubmit { close() }
-            .onExitCommand { if isOpen { model.cancelNewTask() } }
-            .onChange(of: isFocused) { if !isFocused { close() } }
-            .onAppear { isFocused = true }
-            .padding(cardStyle ? 12 : 0)
-            .background {
-                if cardStyle {
-                    RoundedRectangle(cornerRadius: Board.cardCorner, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
-                }
+        // The AppKit field takes the keyboard itself: SwiftUI's focus could leave a new field without it.
+        PlainTextField(
+            placeholder: "Task title",
+            text: title,
+            font: .systemFont(ofSize: 13, weight: .medium),
+            focusesOnAppear: true,
+            onSubmit: { close() },
+            onCancel: { if isOpen { model.cancelNewTask() } },
+            onEndEditing: { close() }
+        )
+        .padding(cardStyle ? 12 : 0)
+        .background {
+            if cardStyle {
+                RoundedRectangle(cornerRadius: Board.cardCorner, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
             }
-            .overlay {
-                if cardStyle {
-                    RoundedRectangle(cornerRadius: Board.cardCorner, style: .continuous)
-                        .strokeBorder(.tint, lineWidth: 1.5)
-                }
+        }
+        .overlay {
+            if cardStyle {
+                RoundedRectangle(cornerRadius: Board.cardCorner, style: .continuous)
+                    .strokeBorder(.tint, lineWidth: 1.5)
             }
-            .onClickAway { close() }
+        }
+        .onClickAway { close() }
     }
 
     private var isOpen: Bool {
