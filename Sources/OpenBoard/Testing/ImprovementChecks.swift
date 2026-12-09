@@ -18,6 +18,7 @@ enum ImprovementChecks {
         await ActivityChecks.run(model: model)
         KindChecks.run()
         SortChecks.run(model: model)
+        await DoneTopChecks.run(model: model)
     }
 
     // MARK: - Helpers

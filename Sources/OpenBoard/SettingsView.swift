@@ -292,6 +292,7 @@ private struct BoardSettings: View {
     @AppStorage(SettingKey.doneWindow) private var doneWindow: DoneWindow = .month
     @AppStorage(SettingKey.showBacklogColumn) private var showsBacklog = true
     @AppStorage(SettingKey.cardStyle) private var cardStyle: CardStyle = .glass
+    @AppStorage(SettingKey.finishedGoOnTop) private var finishedGoOnTop = true
 
     var body: some View {
         Form {
@@ -314,11 +315,12 @@ private struct BoardSettings: View {
                 Toggle("Show the Backlog as the first Kanban column", isOn: $showsBacklog)
             }
             Section {
+                Toggle("Move finished tasks to the top of Done", isOn: $finishedGoOnTop)
                 Picker("Done lanes show", selection: $doneWindow) {
                     ForEach(DoneWindow.allCases) { Text($0.title).tag($0) }
                 }
             } footer: {
-                Text("Older finished tasks stay in your data and in exports; they are only hidden from the board.")
+                Text("Dragging a card into Done puts it at the top, wherever you drop it; the menus and shortcuts always do. Older finished tasks stay in your data and in exports; they are only hidden from the board.")
                     .foregroundStyle(.secondary)
             }
         }

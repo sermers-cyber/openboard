@@ -41,6 +41,7 @@ enum SettingKey {
     static let activityPalette = "activityPalette"
     static let activityLowColor = "activityLowColor"
     static let activityHighColor = "activityHighColor"
+    static let finishedGoOnTop = "finishedGoOnTop"
     static let sortKey = "sortKey"
     static let sortReversed = "sortReversed"
 
@@ -77,6 +78,7 @@ enum SettingKey {
             activityPalette: ActivityPalette.blueYellow.rawValue,
             activityLowColor: ActivityPalette.defaultLow,
             activityHighColor: ActivityPalette.defaultHigh,
+            finishedGoOnTop: true,
             sortKey: SortKey.manual.rawValue,
             sortReversed: false,
         ])

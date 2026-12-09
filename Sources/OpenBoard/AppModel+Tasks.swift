@@ -151,8 +151,24 @@ extension AppModel {
         reloadTasks()
     }
 
+    /// Whether a card coming into a Done lane goes to the top of it (Settings > Board).
+    var finishedGoOnTop: Bool {
+        defaults.bool(forKey: SettingKey.finishedGoOnTop)
+    }
+
+    /// A card dropped in a lane at `index`. One coming into a Done lane goes to the top when the setting
+    /// says so; a card already there can still be put anywhere.
+    func drop(_ taskID: String, in lane: Lane, at index: Int) {
+        let comesIn = tasks.first { $0.id == taskID }.map { $0.laneId != lane.id } ?? false
+        moveTask(taskID, to: lane, at: finishedGoOnTop && lane.status == .done && comesIn ? 0 : index)
+    }
+
     /// A drop on All Tasks: `others` are the column's cards without the moved one.
     func moveOnAllTasks(_ taskID: String, to status: TaskStatus, slot: Int, among others: [TaskItem]) {
+        if finishedGoOnTop, status == .done, let task = tasks.first(where: { $0.id == taskID }), task.status != .done {
+            setStatus(.done, of: task)
+            return
+        }
         guard let task = tasks.first(where: { $0.id == taskID }),
               let place = AllTasks.landing(of: task, slot: slot, others: others, status: status,
                                            lanes: lanes(forProject: task.projectId),

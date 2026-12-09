@@ -217,7 +217,7 @@ final class BoardDrag {
             model.dragging?.target = nil
             model.dragging?.isLanding = true
             if !isColumn {
-                model.moveTask(taskID, to: lane, at: index)
+                model.drop(taskID, in: lane, at: index)
             } else if !stays {
                 model.moveOnAllTasks(taskID, to: lane.status, slot: slot, among: others)
             }
