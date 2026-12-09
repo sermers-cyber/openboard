@@ -74,6 +74,7 @@ private struct TabActions: View {
                 .help("Layout")
                 CompletedButton(model: model, projectID: project.id)
                 FilterMenu(model: model)
+                SortMenu(model: model)
                 DisplayMenu()
                 Button("Add work item") { model.beginNewTask() }
                     .glassButton(prominent: true)
@@ -177,6 +178,27 @@ struct FilterMenu: View {
                 if isOn { model[keyPath: keyPath].insert(value) } else { model[keyPath: keyPath].remove(value) }
             }
         )
+    }
+}
+
+/// How the cards in each column are ordered. Only the view changes; Manual brings back the dragged order.
+struct SortMenu: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Menu {
+            Picker("Sort by", selection: $model.sortKey) {
+                ForEach(SortKey.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Toggle("Reverse order", isOn: $model.sortReversed)
+                .disabled(model.sortKey == .manual)
+        } label: {
+            Image(systemName: model.sortKey == .manual ? "arrow.up.arrow.down" : "arrow.up.arrow.down.circle.fill")
+        }
+        .glassMenu(circle: true)
+        .help(model.sortKey == .manual ? "Sort" : "Sorted by \(model.sortKey.title)")
+        .accessibilityLabel("Sort")
     }
 }
 

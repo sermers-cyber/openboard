@@ -24,6 +24,8 @@ struct AllTasksView: View {
                         .font(.system(size: 14, weight: .semibold))
                     Spacer()
                     CompletedButton(model: model, projectID: nil)
+                    FilterMenu(model: model)
+                    SortMenu(model: model)
                     Button("Add work item") { model.beginNewTask() }
                         .glassButton()
                         .help("New work item (⌘N)")

@@ -107,6 +107,14 @@ final class AppModel {
     /// Finished work of every active project, archived tasks included; loaded while Home shows.
     private(set) var finished: [TaskItem] = []
 
+    /// How the cards of each column are ordered, on every board and list. Remembered between launches.
+    var sortKey: SortKey {
+        didSet { defaults.set(sortKey.rawValue, forKey: SettingKey.sortKey) }
+    }
+    var sortReversed: Bool {
+        didSet { defaults.set(sortReversed, forKey: SettingKey.sortReversed) }
+    }
+
     /// What the Completed page shows. Kept while you look elsewhere.
     var completedFilter = CompletedFilter()
 
@@ -266,6 +274,8 @@ final class AppModel {
         self.store = store
         self.storePath = storePath
         self.defaults = defaults
+        sortKey = defaults.choice(SettingKey.sortKey, default: SortKey.manual)
+        sortReversed = defaults.bool(forKey: SettingKey.sortReversed)
         laneWidthOverrides = defaults.dictionary(forKey: SettingKey.laneWidths) as? [String: Double] ?? [:]
         projects = attempt { try store.projects(includeArchived: false) } ?? []
         lastSpaceID = defaults.string(forKey: SettingKey.lastProjectID)
@@ -385,13 +395,14 @@ final class AppModel {
         tasksByLane[lane.id] ?? []
     }
 
-    /// The lane's tasks that pass the filters; Done lanes also hide tasks finished before `doneCutoff`.
+    /// The lane's tasks that pass the filters, in the chosen sort; Done lanes also hide tasks finished before `doneCutoff`.
     func visibleTasks(in lane: Lane, doneCutoff: Int64? = nil) -> [TaskItem] {
-        tasks(in: lane).filter { task in
+        let shown = tasks(in: lane).filter { task in
             guard matchesFilters(task) else { return false }
             guard lane.status == .done, let doneCutoff, let completedAt = task.completedAt else { return true }
             return completedAt >= doneCutoff
         }
+        return TaskSort.sorted(shown, by: sortKey, reversed: sortReversed)
     }
 
     func project(of task: TaskItem) -> Project? {
