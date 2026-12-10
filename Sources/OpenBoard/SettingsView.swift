@@ -61,6 +61,7 @@ private struct GeneralSettings: View {
 private struct SidebarSettings: View {
     @AppStorage(SettingKey.themeTint) private var tint: ThemeTint = .window
     @AppStorage(SettingKey.swipeBetweenProjects) private var swipes = true
+    @AppStorage(SettingKey.reverseProjectWheel) private var reversesWheel = false
     @AppStorage(SettingKey.sidebarShowsPlanning) private var showsPlanning = true
     @AppStorage(SettingKey.sidebarAutoHides) private var autoHides = true
 
@@ -72,6 +73,8 @@ private struct SidebarSettings: View {
                     ForEach(ThemeTint.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Switch projects with a two-finger swipe", isOn: $swipes)
+                Toggle("Reverse the mouse wheel between projects", isOn: $reversesWheel)
+                    .help("Shift and the wheel over the sidebar, and a side wheel that moves in steps. Off: up or right shows the next project. On: down or left does.")
                 Toggle("Show modules and labels", isOn: $showsPlanning)
             } footer: {
                 Text("Each project has its own color, gradient, intensity, and grain in Project Settings. Pin tasks and modules to a project's page from their menus, and click a section title to fold it. Click a project's dot at the bottom of the sidebar, press ⌥⌘← or ⌥⌘→, or ⌃1 to ⌃9 to switch.")

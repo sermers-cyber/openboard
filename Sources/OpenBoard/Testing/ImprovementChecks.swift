@@ -14,6 +14,7 @@ enum ImprovementChecks {
         await AllTasksChecks.run(model: model, window: window, output: output)
         await FocusChecks.run(model: model, window: window)
         await WheelChecks.run(model: model)
+        WheelStepChecks.run()
         await CompletedChecks.run(model: model)
         await ActivityChecks.run(model: model)
         KindChecks.run()

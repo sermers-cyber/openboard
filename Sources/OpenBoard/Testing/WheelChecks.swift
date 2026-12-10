@@ -49,6 +49,13 @@ enum WheelChecks {
             await ImprovementChecks.pause(30)
         }
         await expect("one smooth-scroll burst is one step", used, true, 1)
+        model.defaults.set(true, forKey: SettingKey.reverseProjectWheel)
+        await start(1)
+        await expect("reversed: up goes back", wheel(1), true, 0)
+        await expect("reversed: down goes to the next", wheel(-1), true, 1)
+        await expect("reversed: side wheel right goes back", wheel(0, x: 1, shift: false), true, 0)
+        await expect("reversed: side wheel left goes on", wheel(0, x: -1, shift: false), true, 1)
+        model.defaults.set(false, forKey: SettingKey.reverseProjectWheel)
         await start(0)
         let first = wheel(1)
         await ImprovementChecks.pause(250)

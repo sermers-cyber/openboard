@@ -27,6 +27,7 @@ enum SettingKey {
     static let lastBackupAt = "lastBackupAt"
     static let settingsTab = "settingsTab"
     static let swipeBetweenProjects = "swipeBetweenProjects"
+    static let reverseProjectWheel = "reverseProjectWheel"
     static let themeTint = "themeTint"
     static let sidebarShowsPlanning = "sidebarShowsPlanning"
     static let sidebarWidth = "sidebarWidth"
@@ -65,6 +66,7 @@ enum SettingKey {
             confirmDeletes: true,
             automaticBackups: true,
             swipeBetweenProjects: true,
+            reverseProjectWheel: false,
             themeTint: ThemeTint.window.rawValue,
             sidebarShowsPlanning: true,
             sidebarWidth: Sidebar.defaultWidth,

@@ -63,8 +63,7 @@ final class SpacePager {
     @ObservationIgnored private var velocity: CGFloat = 0
     @ObservationIgnored private var swallowsMomentum = false
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var lastWheel: TimeInterval = 0
-    @ObservationIgnored private var lastWheelStep: TimeInterval = 0
+    @ObservationIgnored private var wheelSteps = WheelSteps()
     /// The project a running slide will switch to when it comes to rest.
     @ObservationIgnored private var pendingTarget: String?
 
@@ -174,8 +173,9 @@ final class SpacePager {
     // MARK: Mouse wheel
 
     /// Shift and the wheel over the sidebar, or a mouse's side wheel (tilt or thumb wheel) on its own:
-    /// up or right shows the next project, down or left the one before. With smooth scrolling one notch
-    /// arrives as a burst of small events, which counts once.
+    /// up or right shows the next project, down or left the one before (the other way round with the
+    /// "Reverse the mouse wheel" setting). Each notch is one step
+    /// (`WheelSteps`).
     private func wheel(_ event: NSEvent, inside: Bool, model: AppModel) -> Bool {
         guard inside else { return false }
         let sideways = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
@@ -183,12 +183,9 @@ final class SpacePager {
         // macOS turns a wheel sideways while Shift is down; some mouse drivers don't.
         let delta = sideways ? event.scrollingDeltaX : event.scrollingDeltaY
         guard delta != 0 else { return false }
-        let quiet = event.timestamp - lastWheel
-        lastWheel = event.timestamp
-        let isNewStep = event.hasPreciseScrollingDeltas ? quiet > 0.2 : event.timestamp - lastWheelStep > 0.15
-        if isNewStep {
-            lastWheelStep = event.timestamp
-            showAdjacent(delta > 0 ? 1 : -1, model: model)
+        if wheelSteps.isStep(delta: delta, at: event.timestamp, precise: event.hasPreciseScrollingDeltas) {
+            let forward = (delta > 0) != model.defaults.bool(forKey: SettingKey.reverseProjectWheel)
+            showAdjacent(forward ? 1 : -1, model: model)
         }
         return true
     }
@@ -365,5 +362,56 @@ struct SwipeCatcher: NSViewRepresentable {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
         }
+    }
+}
+
+/// Turns a mouse wheel's events into steps, one per notch.
+///
+/// A plain wheel sends one event per notch. With smooth scrolling (macOS, or Logi Options+) a notch
+/// arrives as a wave of events that rises fast and then fades for half a second, and quick notches run
+/// into one unbroken stream. Within a stream a new notch shows as the wave rising again after it has
+/// faded: that, a pause, or a change of direction starts a step.
+struct WheelSteps {
+    /// A wave this strong is a notch under way.
+    static let crest: CGFloat = 15
+    /// A pause this long ends the stream.
+    static let pause: TimeInterval = 0.2
+    /// Line steps closer than this are one notch reported twice.
+    static let lineGap: TimeInterval = 0.15
+
+    private var lastEvent: TimeInterval = -.infinity
+    private var lastLineStep: TimeInterval = -.infinity
+    private var direction: CGFloat = 0
+    /// The strongest event of the current wave, once it has crested.
+    private var peak: CGFloat = 0
+    /// The wave has faded, so the next crest is a new notch.
+    private var faded = false
+
+    mutating func isStep(delta: CGFloat, at time: TimeInterval, precise: Bool) -> Bool {
+        defer { lastEvent = time }
+        guard precise else {
+            guard time - lastLineStep > Self.lineGap else { return false }
+            lastLineStep = time
+            return true
+        }
+        let size = abs(delta)
+        let sign: CGFloat = delta > 0 ? 1 : -1
+        if time - lastEvent > Self.pause || sign != direction {
+            direction = sign
+            peak = size >= Self.crest ? size : 0
+            faded = false
+            return true
+        }
+        if size >= Self.crest {
+            if faded {
+                peak = size
+                faded = false
+                return true
+            }
+            peak = max(peak, size)
+        } else if peak > 0, size <= max(3, peak * 0.08) {
+            faded = true
+        }
+        return false
     }
 }
