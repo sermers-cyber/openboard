@@ -1,5 +1,5 @@
 #if TEST_TOOLS
-// Shift and a mouse wheel over the sidebar step between projects.
+// Shift and a mouse wheel, or a side wheel, over the sidebar step between projects: up or right goes on.
 import AppKit
 import OpenBoardCore
 
@@ -29,27 +29,30 @@ enum WheelChecks {
                                      "used \(used), project \(now), expected \(index)")
         }
 
+        await start(1)
+        await expect("down goes back", wheel(-1), true, 0)
+        await expect("up goes to the next", wheel(1), true, 1)
+        await expect("sideways, as macOS turns it with Shift", wheel(0, x: 1), true, 2)
+        await expect("side wheel without Shift goes back", wheel(0, x: -1, shift: false), true, 1)
+        await expect("side wheel without Shift goes on", wheel(0, x: 1, shift: false), true, 2)
+        await expect("vertical wheel without Shift", wheel(-1, shift: false), false, 2)
+        await expect("outside the sidebar", wheel(-1, inside: false), false, 2)
+        await expect("side wheel outside the sidebar", wheel(0, x: -1, shift: false, inside: false), false, 2)
         await start(0)
-        await expect("down goes to the next", wheel(-1), true, 1)
-        await expect("up goes back", wheel(1), true, 0)
-        await expect("sideways, as macOS turns it with Shift", wheel(0, x: -1), true, 1)
-        await expect("without Shift", wheel(-1, shift: false), false, 1)
-        await expect("outside the sidebar", wheel(-1, inside: false), false, 1)
-        await start(0)
-        await expect("stops at the first", wheel(1), true, 0)
+        await expect("stops at the first", wheel(-1), true, 0)
         await start(ids.count - 1)
-        await expect("stops at the last", wheel(-1), true, ids.count - 1)
+        await expect("stops at the last", wheel(1), true, ids.count - 1)
         await start(0)
         var used = true
         for _ in 0..<6 {
-            used = wheel(-8, smooth: true) && used
+            used = wheel(8, smooth: true) && used
             await ImprovementChecks.pause(30)
         }
         await expect("one smooth-scroll burst is one step", used, true, 1)
         await start(0)
-        let first = wheel(-1)
+        let first = wheel(1)
         await ImprovementChecks.pause(250)
-        let second = wheel(-1)
+        let second = wheel(1)
         await expect("two notches are two steps", first && second, true, 2)
     }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Slides the sidebar from one project's page to the next, like Arc's Spaces: a two-finger swipe in the
 /// sidebar drags the pages and the theme colors under the fingers, and a click on a project icon (or
-/// Shift and a mouse wheel over the sidebar) plays the same slide. The model's current project is the page at `offset`; the neighbor page sits one
+/// Shift and a mouse wheel, or a side wheel, over the sidebar) plays the same slide. The model's current project is the page at `offset`; the neighbor page sits one
 /// sidebar width to its left or right.
 ///
 /// The content area switches projects near the end of a slide, when the page has only a few points left
@@ -173,19 +173,22 @@ final class SpacePager {
 
     // MARK: Mouse wheel
 
-    /// Shift and the wheel over the sidebar: down shows the next project, up the one before. With smooth
-    /// scrolling one notch arrives as a burst of small events, which counts once.
+    /// Shift and the wheel over the sidebar, or a mouse's side wheel (tilt or thumb wheel) on its own:
+    /// up or right shows the next project, down or left the one before. With smooth scrolling one notch
+    /// arrives as a burst of small events, which counts once.
     private func wheel(_ event: NSEvent, inside: Bool, model: AppModel) -> Bool {
-        guard inside, event.modifierFlags.contains(.shift) else { return false }
+        guard inside else { return false }
+        let sideways = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
+        guard sideways || event.modifierFlags.contains(.shift) else { return false }
         // macOS turns a wheel sideways while Shift is down; some mouse drivers don't.
-        let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
+        let delta = sideways ? event.scrollingDeltaX : event.scrollingDeltaY
         guard delta != 0 else { return false }
         let quiet = event.timestamp - lastWheel
         lastWheel = event.timestamp
         let isNewStep = event.hasPreciseScrollingDeltas ? quiet > 0.2 : event.timestamp - lastWheelStep > 0.15
         if isNewStep {
             lastWheelStep = event.timestamp
-            showAdjacent(delta < 0 ? 1 : -1, model: model)
+            showAdjacent(delta > 0 ? 1 : -1, model: model)
         }
         return true
     }
